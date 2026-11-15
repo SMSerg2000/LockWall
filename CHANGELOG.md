@@ -7,6 +7,123 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [3.0.1] — 2026-11-15
+
+Full notes: [release v3.0.1](https://github.com/SMSerg2000/LockWall/releases/tag/v3.0.1).
+
+### Fixed
+- **Installing no longer changes permissions outside LockWall's own folder.** LockWall looked for its
+  `config` folder next to `lockwall.exe` and, when there was none, one level up. A fresh install has no
+  `config` folder yet, so on a computer with a folder named `config` in the root of drive C: LockWall took
+  the whole drive for its own folder. The installer then did to the drive what it does to `C:\LockWall`:
+  it closed the drive root to ordinary users, reset the permissions of the system folders and user
+  profiles under it, and closed that `config` folder to everyone but administrators; programs then failed
+  with *Access denied* in the user's own profile. This happened on one of our computers with 2.9.1, and
+  the same code was in every version up to 3.0.0. LockWall now keeps its config, data and logs next to
+  `lockwall.exe`; it looks one level up only from a `dist` folder that is not a drive root, or when its
+  own database is already there. It never changes the permissions of a drive root, the Windows folder,
+  Program Files, ProgramData, the Users folder or a user profile. Servers with LockWall in `C:\LockWall`
+  were not affected. An affected computer has its LockWall log in `C:\logs\lockwall.log`, with
+  `[FAIL] could not deny write access to C:\` in it; its folder permissions have to be restored by hand.
+
+### Changed
+- **AD FS: the alert that AD FS reaches the domain again says when the outage ended and how long it
+  lasted**, for example *from 11:08:54 to 11:18:45, about 10 minutes*, and why it comes later: LockWall
+  calls an outage over after 10 minutes without such failures. It named only the start, so a ten-minute
+  outage looked twice as long.
+
+---
+
+## [3.0.0] — 2026-11-03
+
+Full notes: [release v3.0.0](https://github.com/SMSerg2000/LockWall/releases/tag/v3.0.0). Versions 2.9.91
+to 2.12.2 never left our own servers and were never published; their changes are listed here. Nothing has
+to be redone after the update: the first digit marks a new stage of LockWall, not a breaking change.
+
+### Added
+- **AD FS protection.** On a server with Active Directory Federation Services, LockWall reads the AD FS
+  audit events in the Security log: 411, a failed user name and password check with the client address,
+  and 1202, a successful one. A failure counts as an attack only when it comes from a password: a wrong
+  password, a locked or a disabled account. Five of them from one address within 10 minutes block the
+  address, as for RDP. The other failures come from your own people, so LockWall tells you about them
+  instead of blocking: an expired password (the right password was typed) raises one alert, and AD FS
+  losing its domain raises one alert per outage. A correct sign-in after failures from the same address
+  raises the 🔓 alert, as for RDP. AD FS writes these events only when Windows audits **Application
+  Generated**: the Health page shows whether it does and turns it on with a button, or run
+  `lockwall.exe enable-adfs-audit`; `lockwall.exe adfs-status` shows everything on the server. The
+  protection turns itself on where AD FS is installed; Settings has its switch and its own thresholds.
+  The user guide explains how to set the domain account lockout threshold so that LockWall blocks a
+  single attacker before the account locks.
+- **A summary on your schedule.** **Settings → General → Summary**: every week or every day, the day of
+  the week and the time, in server time. A daily summary counts the last 24 hours, and on a quiet server
+  it shows every day that the service and the channel are alive.
+- **Critical alerts stand out.** They start with a red stripe 🟥🟥🟥🟥🟥 as their first line: LockWall is
+  down or its engine does not start, Windows Firewall is off or lets inbound connections in on the profile
+  in use, LockWall cannot see attacks, a successful logon after failed attempts, a threat found by
+  Microsoft Defender, Defender switched off or its log cleared, AD FS that cannot reach the domain. No
+  other message uses 🟥, so searching the chat for it lists every critical alert. In email the subject
+  starts with the stripe and the message with a red CRITICAL bar.
+- **Alerts that the network kept back are no longer lost.** They wait up to a day and go out, oldest
+  first, marked with the time they could not be sent.
+- **A whitelisted address that keeps failing** is still never blocked, but 50 failed logons from it within
+  10 minutes raise an alert, once an hour, with the user names it tried: usually a program with an old
+  password that keeps locking the account.
+- **Open connections are cut on a block.** A firewall rule leaves established connections open, and over
+  a kept-alive HTTPS connection an attacker could try a few more passwords. LockWall now cuts the open TCP
+  connections of a blocked address (IPv4).
+- **A red banner when alerts cannot go out**, on every page: Telegram is on but its bot token cannot be
+  read on this computer or is empty, or its chat ID is empty, or email is on but its SMTP password cannot
+  be read. A config copied from a running server carries its secrets encrypted with that server's key,
+  which another computer cannot read, and such a server silently stopped sending alerts.
+- **A complete sample configuration**, `C:\LockWall\config.example.yaml`: every setting with its default
+  and what it does. Copy what you need into `config.yaml`; a setting you leave out keeps its default and
+  gets the new one when an update improves it.
+- **Dashboard:** the Top Attackers table shows where each address is, as Blocked IPs does: the country
+  with its flag and the city on a second line.
+
+### Changed
+- **Your own network is blocked for a day at most.** An address of your own network (10.x, 172.16–31.x,
+  192.168.x, link-local and loopback, IPv6 included) gets an automatic block of **24 hours at most**,
+  however long the block for other addresses is, Progressive Blocking steps included. A computer of your
+  own with an old saved password, behind a mapped drive or a printer, no longer stays blocked until
+  somebody notices; if the password is still there after a day, it is blocked again with a new alert.
+  Manual blocks and **Make Permanent** are not limited. **Settings → Detection Settings → Local
+  Addresses: Block for at Most**: 24 hours by default, or *No limit*.
+- **The summary comes on Monday at 11:00 by default**; before, it came every Monday at 09:00 with nothing
+  to choose. A period already reported is not reported again: after the update, the summary your server
+  sent at 09:00 is not followed by another one at 11:00, and moving the time on the day of the summary
+  does not repeat it. A Monday the service missed is still caught up.
+- **A version that Microsoft Defender removed is not tried again by itself** after a restart of Windows
+  or a day: Defender would remove it every time. LockWall waits for the next version; **Install now** on
+  the About page still tries it at once.
+
+### Fixed
+- **When Microsoft Defender stops an update** and deletes the LockWall service along with the fresh
+  build, the rollback now registers the service again from the restored files and starts it, and the
+  alert names the Defender verdict; the same when the installer fails after it has removed the service.
+  The old files came back, but the service did not, and the server stayed without protection until
+  someone came by. The rollback is done by the version being replaced, so this protects updates from
+  3.0.0 on.
+- **Settings Save no longer changes block durations on its own.** A block duration outside the list,
+  written in `config.yaml`, became permanent with any Save; it is now shown as its own item and kept. A
+  source override of 0, permanent, showed as an empty field and the next Save removed it; it now shows 0
+  and stays. The RDP override fields were on the page twice, and an edit in the RDP Protection card was
+  lost; they are now only in RDP Protection, like the other sources.
+- **An empty source override in `config.yaml` means the global value.** An empty `max_attempts` stopped
+  the source from blocking anything, and an empty `block_duration_minutes` blocked permanently.
+- On a very busy Security log the record number passes 4,294,967,295 every few months, and Windows starts
+  again from 0. LockWall took that for a cleared log and lost the events of that second; it now reads on.
+- On a busy server the Security and Application logs sometimes hand LockWall an invalid handle. LockWall
+  now opens the log again at once and writes one warning an hour instead of an ERROR with a traceback.
+- When Windows shuts down, the Event Log service stops before LockWall. The log readers, SSH included,
+  now write one warning instead of an ERROR every second.
+- AD FS servers: Windows Internal Database, the database AD FS keeps for itself, was taken for a SQL
+  Server without protection. It accepts no network connections, and LockWall now leaves it alone.
+- A fresh install no longer writes ERROR lines while LockWall looks for its own firewall rules, which do
+  not exist yet.
+
+---
+
 ## [2.9.6] — 2026-10-24
 
 Full notes: [release v2.9.6](https://github.com/SMSerg2000/LockWall/releases/tag/v2.9.6). Versions 2.9.4 and

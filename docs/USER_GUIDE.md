@@ -41,6 +41,7 @@
 - 📧 **OWA** (Outlook Web Access) — Event ID 4625 from IIS worker (w3wp.exe)
 - 🗄️ **SQL Server** — Event ID 18456 in Application Log
 - 🔑 **SSH** (Windows OpenSSH Server) — Event ID 4 in the OpenSSH/Operational log
+- 🪪 **AD FS** (Active Directory Federation Services) — events 411 and 1202 in the Security log (3.0.0)
 
 ### Why You Need It
 
@@ -157,7 +158,7 @@ If you haven't added your network yet — do it now via `config.yaml` or **Block
 
 Main monitoring panel:
 - **Statistics**: total attempts, blocked IPs, unique attackers
-- **Top Attackers**: IPs with most attempts
+- **Top Attackers**: IPs with most attempts and their location: country and city (via GeoIP)
 - **Protection Status**: RDP / OWA / SQL modules active state
 - **Recent Activity**: 24-hour graph
 
@@ -168,8 +169,8 @@ IP block management:
 | Column | Description |
 |--------|-------------|
 | IP / CIDR | Address or subnet |
-| Country | Country (via GeoIP) |
-| Source | RDP / OWA / SQL badge |
+| Location | Country and city (via GeoIP) |
+| Source | RDP / OWA / SQL / SSH / AD FS badge |
 | Strikes | Number of times this IP was blocked |
 | Attempts | Failed attempts count |
 | Blocked At | Block timestamp |
@@ -208,7 +209,7 @@ Application log viewer (`logs/lockwall.log`):
 `config.yaml` editor (admin only).
 
 Sections:
-- **Detection** — thresholds, time window, block duration
+- **Detection** — thresholds, time window, block duration, the longest block for your own network
 - **Whitelist** — trusted IPs/CIDRs
 - **Web Interface** — host and port
 - **OWA Protection** — toggle (requires restart)
@@ -227,6 +228,8 @@ System diagnostics:
 - ✅ **Audit policy** — failed logons are audited (event 4625)
 - ✅ **Security log** — Windows is still writing the log LockWall reads RDP/OWA
   attacks from — see [If Windows stops writing the Security log](#if-windows-stops-writing-the-security-log)
+- ✅ **AD FS** (only on a server with AD FS, 3.0.0) — failure reasons of today and the last
+  7 days, auditing, domain outages — see [AD FS protection](#ad-fs-protection-300)
 - ✅ Database accessible
 - ✅ Firewall sync (DB ↔ netsh)
 - ✅ Notifications (Telegram + Email)
@@ -539,6 +542,8 @@ They are for advanced or manual control. All commands run as Administrator:
 | `lockwall.exe confirm-firewall` | Confirm access still works, cancelling the automatic revert |
 | `lockwall.exe security-log-status` | Is Windows writing the Security log? (exit code 0 = yes, 1 = LockWall is blind) |
 | `lockwall.exe enable-success-audit` | Audit successful logons too (event 4624, for the guessed-password alert) |
+| `lockwall.exe adfs-status` | AD FS protection: auditing, sign-in failures today and this week (exit code 0 = fine, 1 = LockWall cannot see AD FS attacks or AD FS lost its domain, 2 = no AD FS on this server) |
+| `lockwall.exe enable-adfs-audit` | Audit AD FS sign-ins: Application Generated success and failure (events 411 and 1202) |
 | `lockwall.exe fix-security-log [-y]` | Save a copy of the Security log and switch it to "Overwrite events as needed" |
 | `lockwall.exe check-update` | Check whether a newer release is available (installs nothing) |
 | `lockwall.exe update [-y]` | Download, verify and install the latest release now |
@@ -626,6 +631,16 @@ Your config and database remain in `C:\LockWall` — delete the folder if you no
 
 File: `C:\LockWall\config\config.yaml`
 
+Every setting, with its default and a short explanation, is in `C:\LockWall\config.example.yaml`
+(since 3.0.0); the installer refreshes it on every update. LockWall does not read that file: copy
+what you need into `config.yaml` and restart the service. Write down only what you want different:
+a setting you leave out keeps its default and gets the new one when an update improves it.
+
+A config for other servers: copy `config.yaml` from a server you have set up, then type the
+Telegram token in plain text (and the email password, if email is on). On the server they were
+saved on, LockWall stores them encrypted with that computer's key, and another computer cannot
+read them.
+
 ### Key Sections
 
 #### `detection` — Detection parameters
@@ -686,6 +701,31 @@ detection:
     min_failures: 3             # failed logons from the address...
     window_minutes: 60          # ...within this many minutes before a successful one
 ```
+
+#### `whitelist_flood` (3.0.0, inside `detection`)
+
+```yaml
+detection:
+  whitelist_flood:
+    enabled: true
+    min_failures: 50     # this many failed logons from one whitelisted address...
+    window_minutes: 10   # ...within this many minutes raise an alert
+```
+
+A whitelisted address is never blocked. When it fails this often, LockWall sends an alert 🔁
+(once an hour per address) with the user names it tried — see
+[Whitelisted addresses that keep failing](#whitelisted-addresses-that-keep-failing-300).
+
+#### `local_addresses` (3.0.0, inside `detection`)
+
+```yaml
+detection:
+  local_addresses:
+    max_block_minutes: 1440   # one day; 0 = no limit, blocked like any other address
+```
+
+The longest automatic block for an address of your own network — see
+[Your own network is blocked for a day at most](#your-own-network-is-blocked-for-a-day-at-most-300).
 
 #### `whitelist`
 
@@ -778,6 +818,22 @@ ssh_protection:
 > SQL logon ever arrives without an address LockWall can read, it writes a warning to
 > the log at most once an hour instead of skipping it silently.
 
+#### `adfs_protection` (3.0.0)
+
+```yaml
+adfs_protection:
+  enabled:         # empty: on where AD FS is installed (service adfssrv), off elsewhere
+
+detection:
+  adfs:            # optional overrides, like the other sources
+    max_attempts: 5
+    block_duration_minutes: 10080
+```
+
+Left out or empty, the protection is on where AD FS is installed and off elsewhere; `true` or
+`false` decides regardless of the server. See [AD FS protection](#ad-fs-protection-300).
+Requires **service restart**.
+
 #### `defender`
 
 ```yaml
@@ -809,7 +865,9 @@ notifications:
 - **A copy of `config.yaml` is useless on another computer**: in a backup, on a USB
   stick, in a repository. Copy a config to a new server without its secrets and enter
   them there. A secret encrypted on another computer reads as empty: the log says so
-  once and Settings asks to enter it again.
+  once and Settings asks to enter it again. While Telegram or email is on with such a
+  secret, a red banner on every page says that its alerts are not sent; the same when
+  Telegram is on without a bot token or chat ID.
 - **Settings never shows them.** The field stays empty with a note that a value is
   saved; leave it empty to keep the saved value, type a new one to replace it, or tick
   **Remove the saved …** to delete it. Send Test uses the saved value when the field is
@@ -854,32 +912,74 @@ Every message starts with an icon that tells its type, so a busy chat can be sea
 
 | Icon | Messages |
 |---|---|
-| ⛔ | An attacker was blocked: RDP, OWA, SQL Server or SSH. Inside, 🎯 marks a password spray, 🐢 a slow brute force, 🔄 a repeat offender, 🌐 a whole subnet |
+| ⛔ | An attacker was blocked: RDP, OWA, SQL Server, SSH or AD FS. Inside, 🎯 marks a password spray, 🐢 a slow brute force, 🔄 a repeat offender, 🌐 a whole subnet |
 | 🔓 | A successful logon from an address that had just failed several times: the password may have been guessed |
 | 🧱 | Windows Firewall: switched off, back on, inbound connections allowed by default |
 | 🦠 | Microsoft Defender: a detection, protection switched off or weakened |
-| 📜 | The Security log or logon auditing: LockWall cannot see RDP and OWA attacks |
+| 📜 | The Security log or logon auditing: LockWall cannot see RDP, OWA or AD FS attacks |
+| 👤 | AD FS accounts: locked out, an expired password or account, a failure reason LockWall does not recognise |
+| 🔌 | AD FS cannot reach the domain, and when it can again |
+| 🔁 | A whitelisted address keeps failing to log on |
 | 💾 | SQL Server is running, but SQL protection is off |
 | 🔧 | LockWall itself: the protection engine does not start, the database was unreadable |
 | 📦 | Automatic updates: installed, rolled back, refused |
-| 📊 | The weekly summary |
+| 📊 | The summary, every week or every day |
 | 🧪 | A test message from Settings |
 
 Service alerts carry a second icon for how serious they are: 🚨 needs action now,
 ⚠️ a warning, ✅ back to normal.
 
+Critical alerts (3.0.0) start with a red stripe 🟥🟥🟥🟥🟥 as their first line, so they stand out
+in a busy chat and in the notification preview. Critical means someone has to look at the server
+today: LockWall is down or its engine does not start, Windows Firewall is off or lets inbound
+connections in on the profile in use, LockWall cannot see attacks (the Security log, failed-logon
+auditing, AD FS auditing), a successful logon after failed attempts, a threat found by Microsoft
+Defender, Defender switched off or its log cleared, AD FS that cannot reach the domain. No other
+message uses 🟥, so searching the chat for it lists every critical alert. In email the subject
+starts with the same stripe and the message with a red CRITICAL bar.
+
+An alert that could not go out because the network was down is sent later and starts with ⏱ and
+the time it could not be sent — see [Alerts that could not be sent](#alerts-that-could-not-be-sent-300).
+
 Every message ends with the server it came from, name and public address together:
 `Server: TERMINAL (203.0.113.5)`. Searching the chat for the address finds everything that
 server has sent. See [Server Label and Public IP](#server-label-and-public-ip).
 
-#### Weekly summary (2.9.0)
+#### Summary (2.9.0, own settings 3.0.0)
 
-Every Monday at 09:00 server time LockWall sends a summary 📊: how many addresses were blocked
-during the week and by which service, how many failed logons it saw, the busiest addresses,
-how many are blocked right now, and whether the firewall, the Security log and logon auditing
-are healthy. On a quiet server it is also the proof that the service is alive and the channel
-works. If the service was down on Monday morning, the summary comes at its first check after.
-Switch it off in **Settings → General → Weekly summary** (`notifications.weekly_digest: false`).
+Once a week or every day, at the time you choose, LockWall sends a summary 📊: how many addresses
+were blocked and by which service, how many failed logons it saw, the busiest addresses, how many
+are blocked right now, and whether the firewall, the Security log and logon auditing are healthy.
+On an AD FS server it also says how many AD FS sign-in failures were counted as attacks, how many
+were not, and how many used an unknown user name. On a quiet server it is also the proof that the
+service is alive and the channel works: when the summary of a server does not come, look at that
+server. If the service was down at the time, the summary comes at its first check after. A period
+already reported is not reported again: after an update that moved the time, or when you move the
+time on the day of the summary, the next one comes at the next regular time (since 3.0.0).
+
+**Settings → General → Summary**: on or off, *Every week* or *Every day*, the day of the week and
+the time, all in server time. By default it comes every Monday at 11:00; before 3.0.0 it came
+every Monday at 09:00, with nothing to choose.
+
+```yaml
+notifications:
+  summary:
+    enabled: true
+    frequency: weekly   # weekly or daily
+    day: monday         # for weekly
+    time: "11:00"
+```
+
+`notifications.weekly_digest: false`, the switch of earlier versions, still turns the summary off.
+
+### Alerts that could not be sent (3.0.0)
+
+When an alert cannot go out because the network or DNS is down, LockWall keeps it in
+`data\notify_outbox.json` for up to 24 hours and sends it, oldest first, as soon as the network
+is back. The message starts with ⏱ and the time it could not be sent. A wrong bot token, chat or
+SMTP password is not retried: fix the settings and press **Send Test**. The file holds only the
+message texts, no tokens or passwords. The test message from Settings is never delayed: it shows
+the error right away.
 
 ### Email
 
@@ -1072,6 +1172,129 @@ logon is reported once (an RDP logon with NLA writes two 4624 records). Whitelis
 are not reported. SQL Server writes successful logons only when its login auditing is set to
 *Both failed and successful logins*, so SQL is not covered.
 
+### AD FS protection (3.0.0)
+
+On a server with **AD FS** (Active Directory Federation Services) LockWall protects the AD FS
+sign-in page and its WS-Trust endpoints from password guessing. Nothing is needed on other
+servers: the protection works only where the AD FS service (`adfssrv`) exists.
+
+When `config.yaml` has no `adfs_protection` setting (a config from a version before 3.0.0, or a
+fresh install), the protection is on where AD FS is installed and off elsewhere, and Settings shows
+it so. `adfs_protection.enabled: true` or `false` decides regardless of the server.
+
+**What LockWall reads**
+
+| Event | Log | What it is |
+|---|---|---|
+| 411 (provider *AD FS Auditing*) | Security | A failed user name and password check: user, reason, client address |
+| 1202 | Security | A successful password check: user and address |
+| 364 | AD FS/Admin | A sign-in AD FS rejects with a bare *System error*, without the user or the address: seen for unknown user names while AD FS Extranet Lockout is on. LockWall only counts these. With Extranet Lockout off, an unknown user name arrives as an ordinary 411 with the address and counts toward a block |
+
+AD FS writes these only when Windows audits **Application Generated** events and AD FS itself
+logs failure and success audits — see *Auditing* below.
+
+**Only password failures count as an attack.** AD FS rejects a sign-in for many reasons, and
+most of them are not an attacker:
+
+| Reason AD FS gives | Counted | What LockWall does |
+|---|---|---|
+| The user name or password is incorrect | yes | counts it toward a block |
+| The account is locked out | yes | counts it, and sends 👤 once an hour per account; an address this account signed in from during the last day is not counted: that is usually the user whose account someone else locked |
+| The account is disabled | yes | counts it: nobody can sign in with it anyway |
+| The password has expired or must be changed | no | Windows says this only to the **right** password: 👤 once a day per account, or 🔓 when the same outside address failed before, because then the password was probably guessed |
+| The account has expired | no | 👤 once a day per account |
+| AD FS cannot reach the domain | no | one 🔌 alert per outage and one when it ends |
+| Anything else | no | a line in the log and one 👤 alert per new text |
+
+Why: when AD FS loses its domain controllers, everybody's sign-in fails at once, and a protection
+that counts every failure blocks its own company within seconds. And a user with an expired
+password types the right password again and again.
+
+LockWall reads the reasons in the language of the server: it asks Windows how these messages are
+worded on this computer, so AD FS in any language is understood.
+
+**One person, three ways to write the user name.** `ivan`, `CONTOSO\ivan` and `ivan@contoso.com`
+count as one user, so a person who tries all three is not taken for a password spray.
+
+**Domain lockout threshold.** LockWall counts failures per address and blocks an address on its 5th
+failure within 10 minutes (`detection.max_attempts`, `detection.time_window_minutes`), attempts at an
+already locked account included. Active Directory counts failures per account and locks the account at its
+own threshold (Default Domain Policy → Account Lockout Policy). We recommend a domain threshold about twice
+LockWall's, for example **10 invalid attempts, a 15-minute lockout and a 15-minute counter reset**, the value
+Microsoft security baselines used for years. Then LockWall blocks a single attacker at full speed before the
+account locks, with room for the attempts that arrive while the firewall rule is being added, and the domain
+lockout still stops an attack spread over many addresses, each staying below LockWall's limit. An attacker
+who pauses a few minutes between tries is another matter: LockWall never sees 5 failures within 10 minutes,
+while the domain keeps counting until a pause longer than its counter reset. Then the domain locks the
+account first, and LockWall blocks the address later as a [slow brute force](#slow-brute-force-281). The
+same holds for RDP and OWA with domain accounts.
+
+A domain threshold at LockWall's or lower, such as 3 in the Windows Server 2025 security baseline or 5 or
+fewer in the CIS benchmark, gives each account fewer guesses. But then one attacker can lock an account
+before LockWall blocks the address, and the user cannot sign in until the lockout ends; LockWall still
+blocks the address, so the attacker cannot go on through your user list. Also weigh the services that check
+domain passwords without LockWall in front of them, such as a VPN: for them the domain threshold is the only
+limit.
+
+**Web Application Proxy.** Behind a proxy, AD FS sees the proxy's address on every connection.
+LockWall never blocks the proxy (it learns its address from event 1202). Behind a proxy it counts
+and alerts, but a block on the AD FS server stops nobody: block on the proxy itself.
+
+**Auditing.** Every five minutes LockWall checks that Windows audits Application Generated success
+and failure. Failures not audited means LockWall cannot see attacks on AD FS: a red banner and an
+alert 📜. Successes not audited: an amber banner, because the alert about a successful sign-in after
+failed attempts stays silent. LockWall does not change the audit policy on its own: use the button
+on the Health page or `lockwall.exe enable-adfs-audit`. AD FS itself must log the audits too:
+`(Get-AdfsProperties).LogLevel` must contain `FailureAudits` and `SuccessAudits`. The service does
+not run PowerShell to check this; the Health page shows when the last events 411 and 1202 came.
+
+**Where to see it.** The Health page has an AD FS card with the failure reasons of today and the
+last 7 days, and whether each counts as an attack. The dashboard lists AD FS protection, the weekly
+summary has an AD FS line, and `lockwall.exe adfs-status` shows the same on the server.
+
+### Whitelisted addresses that keep failing (3.0.0)
+
+A whitelisted address is never blocked, whatever it does. But a whitelisted machine that fails to
+log on 50 times in 10 minutes is almost always a program with an old password — a service, a
+scheduled task, a mapped drive — and it keeps locking the account. LockWall now says so: an alert 🔁
+once an hour per address, with the user names it tried. Nothing is blocked. On one server we
+looked at, two internal machines tried one service account tens of thousands of times in a few
+minutes, and nobody knew. Thresholds: [`whitelist_flood`](#whitelist_flood-300-inside-detection).
+
+### Open connections are cut on a block (3.0.0)
+
+A Windows Firewall rule stops new connections and leaves the open ones alone. HTTPS keeps a
+connection open between requests, so a blocked attacker could still send a few more passwords over
+it: on AD FS, for up to 30 seconds. After a block LockWall now cuts the open TCP connections of the
+address or subnet. Windows allows this for IPv4 only; IPv6 connections end on their own.
+
+### Your own network is blocked for a day at most (3.0.0)
+
+Add your own network to the whitelist and it is never blocked. But a whitelist can be shortened,
+or replaced by a config copied from another server, and then a computer of your own with an old
+saved password (a mapped drive, a printer, a scheduled task) gets blocked like an attacker. With
+the block duration set to permanent, it would stay blocked until somebody noticed. On one of our
+servers a warehouse computer that prints through the server tried an old password 23,743 times in
+a day and was blocked for a week.
+
+So an address of your own network is blocked automatically for **24 hours at most**, however
+long the block for other addresses is, Progressive Blocking steps included. After a day the block
+lifts by itself; if the computer still uses the old password, it is blocked again after the usual
+number of failures, and the alert comes again, a reminder to fix it. Outside addresses are blocked
+as configured.
+
+Your own network means the private ranges `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`,
+link-local `169.254.0.0/16` and loopback, and for IPv6 `fc00::/7`, `fe80::/10` and `::1`. CGNAT
+addresses (`100.64.0.0/10`) are not included: they belong to other customers of your provider.
+
+The limit is set in **Settings → Detection Settings → Local Addresses: Block for at Most**:
+24 hours by default, or *No limit* to block your own addresses like any other
+([`local_addresses`](#local_addresses-300-inside-detection)). It applies to automatic blocks
+only: a manual block and **Make Permanent** on the Blocked IPs page last as long as you choose.
+The alert shows such a block as *24 hours (local address)*, and its reason on the Blocked IPs
+page ends with *Local address: blocked for 24 h at most*. A whole /24 of your own network is never
+blocked: [subnet blocking](#subnet-blocking-290) covers public addresses only.
+
 ### 3. Progressive Blocking
 
 ```yaml
@@ -1102,7 +1325,15 @@ detection:
   sql:
     max_attempts: 3             # SQL stricter
     block_duration_minutes: 0
+  adfs:
+    max_attempts: 5             # AD FS (3.0.0): only password failures count
 ```
+
+A source without its own value uses the global one. In Settings this is an empty field in the source's
+card (*… Detection Overrides*); in `config.yaml`, a missing key or an empty value (`max_attempts:` or
+`null`). `block_duration_minutes: 0` blocks permanently. Before 3.0.0, a 0 showed as an empty field
+and the next Save removed it, an empty `max_attempts` stopped the source from blocking anything, and an
+empty `block_duration_minutes` blocked permanently.
 
 ---
 
@@ -1446,6 +1677,14 @@ the permissions on `C:\LockWall` should look like, and are not surprised by them
 Permissions that an administrator granted to specific accounts are left alone —
 LockWall removes access for broad groups (*Users*, *Authenticated Users*,
 *Everyone*), not for people you trusted on purpose.
+
+LockWall changes permissions only of its own folder, the one with `lockwall.exe`,
+and of its update copy in `C:\ProgramData\LockWall\update`. It never touches a
+drive root, the Windows folder, Program Files, ProgramData itself, the Users
+folder or a user profile: if its files end up in such a place, it writes an
+error to the log and leaves the permissions as they are (since 3.0.1). Before
+3.0.1, a fresh install on a computer with a folder named `config` in the root of
+drive C: took the whole drive for its own folder and closed it to ordinary users.
 
 > Anyone who can read `data\.secret_key` can forge a session cookie and enter the
 > web interface as an administrator **without knowing any password**. If you copy

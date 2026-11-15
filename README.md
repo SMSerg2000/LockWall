@@ -6,7 +6,7 @@
 
 *Lock down your Windows server like a real fortress.*
 
-[![Version](https://img.shields.io/badge/version-2.9.6-blue.svg)](https://github.com/SMSerg2000/LockWall/releases)
+[![Version](https://img.shields.io/badge/version-3.0.1-blue.svg)](https://github.com/SMSerg2000/LockWall/releases)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2B%20%7C%20Server%202016%2B-lightgrey.svg)](https://www.microsoft.com/windows-server)
 [![License](https://img.shields.io/badge/license-Freeware-brightgreen.svg)](LICENSE)
 [![Installer downloads](https://img.shields.io/github/downloads/SMSerg2000/LockWall/LockWall-Setup-x64.msi)](https://github.com/SMSerg2000/LockWall/releases)
@@ -27,28 +27,31 @@
 - 📧 **OWA** (Outlook Web Access) — IIS-hosted authentication via w3wp.exe
 - 🗄️ **SQL Server** — Event ID 18456 in the Application Log
 - 🔑 **SSH** (Windows OpenSSH Server) — Event ID 4 in the OpenSSH/Operational log
+- 🪪 **AD FS** (Active Directory Federation Services) — events 411 and 1202 in the Security Log, on servers where AD FS is installed
 
 ### Why LockWall?
 
 RDP brute-force is one of the most common attacks on internet-facing Windows servers. A public-facing machine can receive thousands of automated login attempts a day. LockWall blocks attackers **before** they crack passwords — automatically, with progressive escalation, and with notifications.
 
-**Free forever** — all four protocols, every feature, no license key, no seat limits.
+**Free forever** — all five protected services, every feature, no license key, no seat limits.
 
 ---
 
 ## ✨ Features
 
 ### Detection
-- 🔍 **RDP / OWA / SQL / SSH** brute-force monitoring — four protocols, one service
+- 🔍 **RDP / OWA / SQL / SSH / AD FS** brute-force monitoring — five sources, one service
 - 🎯 **Password Spray Detection** — blocks IPs trying multiple usernames
 - 🐢 **Slow Brute Force Detection** — blocks addresses that keep trying below the regular limit (20 failed logons within 24 hours by default)
 - 🌐 **Subnet Blocking** — when 3 addresses of one /24 are blocked within an hour, the whole /24 is blocked for a day, and longer each time it comes back when Progressive Blocking is on (public IPv4 only, never over the whitelist)
 - 🔓 **Guessed-password alert** — a successful logon after 3 or more failed attempts within an hour is reported with the account, the address and the user names tried
+- 🪪 **AD FS protection** — wrong passwords on your AD FS sign-in page are blocked like any other attack; an expired password raises an alert instead of a block, and a lost connection to the domain raises one alert and blocks nobody; it turns itself on where AD FS is installed
 - 📈 **Progressive Blocking** — escalating duration for repeat offenders (1h → 24h → 7d → permanent)
-- ⚙️ **Per-source Policies** — separate thresholds for RDP, OWA, SQL
-- ✅ **Whitelist** with CIDR support (block subnets, never block trusted networks)
+- ⚙️ **Per-source Policies** — separate thresholds for RDP, OWA, SQL, SSH and AD FS
+- ✅ **Whitelist** with CIDR support (block subnets, never block trusted networks); a whitelisted address that fails 50 times within 10 minutes raises an alert instead, usually a program with an old password
+- 🏠 **Your own network blocked for a day at most** — an automatic block of an address of your own network (10.x, 172.16–31.x, 192.168.x, IPv6 included) lasts 24 hours at most, so a computer with an old saved password is not locked out for good
 - 🌍 **GeoIP** — optional country/city/ISP lookup for attacking IPs (multiple providers; off by default)
-- 👁️ **Knows when it can't see** — warns if Windows stops writing the Security log or failed-logon auditing is switched off; one button fixes the log; it also tells you when successful logons are not audited, which the guessed-password alert needs
+- 👁️ **Knows when it can't see** — warns if Windows stops writing the Security log or failed-logon auditing is switched off; one button fixes the log; it also tells you when successful logons are not audited, which the guessed-password alert needs, and on an AD FS server when AD FS sign-ins are not audited
 - ⏱️ **Boot catch-up** — failed logons from the minutes before the service starts are still counted
 - 🛡️ **Microsoft Defender watch** — Defender detections and protection switches (real-time protection off, a weakened setting, Tamper Protection, an emptied Defender log) go to Telegram / Email; LockWall changes nothing in Defender
 - 🔥 **Firewall state awareness** — a firewall switched off is noticed within ten seconds and reported, with a reminder every hour until it is back; a firewall that is on but lets inbound connections in by default is reported too, and one button switches it to Block safely (RDP allow rule first, automatic revert unless you confirm); a network profile the server is not using right now (say, Domain on a server outside a domain) is watched too
@@ -64,13 +67,15 @@ RDP brute-force is one of the most common attacks on internet-facing Windows ser
 - 👥 **User Management** — multi-admin with RBAC (Admin / Viewer roles)
 
 ### Integration & Automation
-- 🔔 **Notifications** — Telegram (a private chat or a group) + Email on every block, with GeoIP enrichment; every Telegram message starts with an icon for its type and names the server with its public address; a weekly summary every Monday
+- 🔔 **Notifications** — Telegram (a private chat or a group) + Email on every block, with GeoIP enrichment; every Telegram message starts with an icon for its type and names the server with its public address; critical alerts start with a red stripe 🟥🟥🟥🟥🟥 that stands out in a busy chat
+- 📬 **Alerts are not lost** — an alert the network holds back waits up to a day and goes out later, marked with the time it could not be sent; every page shows a red banner when alerts cannot go out (say, a config copied from another server carries a bot token this one cannot decrypt)
+- 📊 **Summary** — once a week (Monday at 11:00 by default) or every day, at the time you choose: blocks by service, failed logons, the busiest addresses and the state of the protection
 - 📤 **CSV Export** — Blocked IPs, Audit Log, Login Attempts
 - 🔑 **API Tokens** — Bearer / X-API-Key auth for the current JSON endpoints (and the future versioned public API)
 
 ### Architecture
 - 🪟 **Native Windows Service** — lightweight, runs entirely on your server
-- 🔥 **Smart Firewall Rules** — grouped by duration category (not one rule per IP)
+- 🔥 **Smart Firewall Rules** — grouped by duration category (not one rule per IP); a block also cuts the address's open TCP connections (IPv4), so a kept-alive session cannot try more passwords
 - ☁️ **Self-hosted** — no cloud backend, no external agents; your data stays on your server
 - 🔒 **Authentication** — login, RBAC, session timeout, forced password change
 - 🗝️ **Encrypted secrets** — the Telegram token and the SMTP password in `config.yaml` are encrypted for the server (Windows DPAPI) and never shown in Settings
@@ -79,7 +84,7 @@ RDP brute-force is one of the most common attacks on internet-facing Windows ser
 
 ## 🚀 Quick Start
 
-1. **Download** [`LockWall-Setup-x64.msi`](https://github.com/SMSerg2000/LockWall/releases/latest) (~13.7 MB)
+1. **Download** [`LockWall-Setup-x64.msi`](https://github.com/SMSerg2000/LockWall/releases/latest) (~14 MB)
 2. **Run the installer** (accept the license) — it installs to `C:\LockWall` and registers + starts the Windows service automatically
 3. **Open the web UI**: http://127.0.0.1:8880/
 4. **Login**: `admin` / `lockwall` (you'll be forced to change the password)
@@ -144,13 +149,14 @@ spray_detection:
 owa_protection:  { enabled: false }   # Enable on OWA servers
 sql_protection:  { enabled: false }   # Enable on SQL Server hosts
 ssh_protection:  { enabled: false }   # Enable on hosts with OpenSSH Server
+# AD FS protection turns itself on where AD FS is installed
 
 web:
   host: 127.0.0.1                # Don't expose externally without HTTPS!
   port: 8880
 ```
 
-Full reference: [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md).
+Every setting, with its default and what it does, is in `C:\LockWall\config.example.yaml`, installed next to the program. Full reference: [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md).
 
 ---
 
@@ -210,7 +216,7 @@ Have an idea or hit a bug? **[Open an issue](https://github.com/SMSerg2000/LockW
 - **RAM**: 256 MB (512 recommended)
 - **Disk**: 100 MB (500 MB for logs)
 - **Privileges**: Administrator (for Windows Firewall + audit policy)
-- **Audit Policy**: Logon Failure auditing (LockWall enables it automatically); Logon Success auditing for the guessed-password alert (one button on the Health page)
+- **Audit Policy**: Logon Failure auditing (LockWall enables it automatically); Logon Success auditing for the guessed-password alert and, on an AD FS server, Application Generated auditing for AD FS sign-ins (one button each on the Health page)
 
 ---
 
