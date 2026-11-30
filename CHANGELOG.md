@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [3.0.2] — 2026-11-30
+
+Full notes: [release v3.0.2](https://github.com/SMSerg2000/LockWall/releases/tag/v3.0.2).
+
+### Fixed
+- **The list of blocked addresses stays readable after LockWall adds an address found in a firewall rule.**
+  Every five minutes LockWall compares its database with the Windows Firewall rules and adds an address that
+  is in a LockWall rule but missing from the database. It wrote the date of such an entry in a form it could
+  not read back, and from then on every read of the list failed: the log showed `Failed to get blocked IPs:
+  not enough values to unpack (expected 2, got 1)` every five minutes, the Blocked IPs page showed every
+  address as *Synced from firewall*, the Health page showed a drift between the firewall and the database,
+  and the CSV export of blocked addresses was empty. Blocking and unblocking were not affected. LockWall now
+  writes the date in its usual form and repairs the dates already written on its first start, and one date
+  it cannot read no longer hides the other blocks. Reported by a user.
+
+---
+
 ## [3.0.1] — 2026-11-15
 
 Full notes: [release v3.0.1](https://github.com/SMSerg2000/LockWall/releases/tag/v3.0.1).
