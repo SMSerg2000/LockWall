@@ -94,6 +94,11 @@ LockWall automatically checks and enables (if needed):
 1. **Download** `LockWall-Setup-x64.msi` from the official GitHub Releases page:
    https://github.com/SMSerg2000/LockWall/releases/latest
    *(or from https://lockwall.app — do not use third-party mirrors)*
+
+   The file name is the same for every release. From 3.1.0 the installer names its
+   version: on the first screen (*Welcome to the LockWall 3.1.0 Setup Wizard*) and,
+   before you run it, in the file properties (right-click the file, **Properties**,
+   **Details**, the **Subject** line).
 2. **Run the installer** as Administrator and accept the license. It will:
    - install LockWall to `C:\LockWall`;
    - register the Windows service named `LockWall`;
@@ -289,6 +294,27 @@ allow rules, so the RDP allow rule does not weaken protection.
 
 > ⚠️ LockWall **never** enables the firewall on its own. It changes the
 > reachability of every service on the machine, so it is always your decision.
+
+#### If a block cannot be written to the firewall (3.1.0)
+
+LockWall keeps the blocked addresses of each duration in one Windows Firewall rule
+(`LOCKWALL_BLOCK_PERMANENT`, `LOCKWALL_BLOCK_7D` and so on) and rewrites the rule when an
+address is added or removed. Since 3.1.0 it checks every write: the addresses have to be in
+the rule afterwards. If they are not, the address is not counted as blocked, and you get a
+critical alert **Blocks are NOT being applied** that names the rule and the reason. It comes
+again once an hour while this lasts, and **Blocks are applied again** follows when a block
+goes through.
+
+Before 3.1.0 a rule stopped growing at about 576 addresses. On our server, Windows Server 2025,
+the longer command was accepted, answered that all was well and left the rule as it was: new
+attackers were detected and reported as blocked, but stayed unblocked, and nothing said so. On
+a Windows 11 computer we tested, a slightly longer command was refused with an error. A long
+list is now written through the Windows Firewall COM interface, which has no such limit.
+
+When Windows does not answer a question about the rules in time, LockWall keeps the last list
+it read and waits; it does not take the silence for an empty rule. Before 3.1.0 such a moment
+removed every block from LockWall's records and, five minutes later, wrote them back as
+*Synced from firewall*, without their reasons.
 
 #### If the firewall is on but lets inbound traffic in
 
@@ -932,7 +958,8 @@ Service alerts carry a second icon for how serious they are: 🚨 needs action n
 Critical alerts (3.0.0) start with a red stripe 🟥🟥🟥🟥🟥 as their first line, so they stand out
 in a busy chat and in the notification preview. Critical means someone has to look at the server
 today: LockWall is down or its engine does not start, Windows Firewall is off or lets inbound
-connections in on the profile in use, LockWall cannot see attacks (the Security log, failed-logon
+connections in on the profile in use, a block that could not be written to a firewall rule
+(3.1.0), LockWall cannot see attacks (the Security log, failed-logon
 auditing, AD FS auditing), a successful logon after failed attempts, a threat found by Microsoft
 Defender, Defender switched off or its log cleared, AD FS that cannot reach the domain. No other
 message uses 🟥, so searching the chat for it lists every critical alert. In email the subject
@@ -1592,7 +1619,8 @@ on its own and nothing is lost. Updates from 2.4.0 onwards never ask anything.
 
 ### Setup "did not finish" the moment it starts
 
-*"LockWall Setup did not finish"* (2.6.10 and later), or *"LockWall Setup Wizard ended
+*"LockWall Setup did not finish"* (2.6.10 and later; from 3.1.0 the title names the
+version, *"LockWall 3.1.0 Setup did not finish"*), or *"LockWall Setup Wizard ended
 prematurely because of an error"* (earlier versions) — and it appears within a second
 of pressing Install, on a server that has been running for weeks.
 

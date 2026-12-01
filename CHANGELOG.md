@@ -7,6 +7,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [3.1.0] — 2026-12-01
+
+Full notes: [release v3.1.0](https://github.com/SMSerg2000/LockWall/releases/tag/v3.1.0).
+
+### Fixed
+- **A firewall rule no longer stops at about 576 addresses.** LockWall keeps the blocked addresses of each
+  duration in one Windows Firewall rule and rewrites the rule when an address is added. On our server,
+  Windows Server 2025, a command longer than about 8,191 characters was accepted without an error and
+  without any effect: new attackers were detected and reported as blocked, but stayed unblocked, and five
+  minutes later the regular check against the firewall removed them from the list. This went on for four
+  days. On a Windows 11 computer we tested, a slightly longer command was refused with an error instead. A
+  long list is now written through the Windows Firewall COM interface, and every write is checked: the
+  addresses have to be in the rule afterwards. On that server the rule took seven new addresses within ten
+  minutes of the update, and they stayed blocked.
+- **A firewall that does not answer is no longer taken for an empty one.** When Windows does not answer a
+  question about the firewall rules in time, LockWall keeps the last list it read and waits. It used to
+  take the silence for an empty rule: every block was removed from LockWall's records and written back five
+  minutes later as *Synced from firewall*, without its reason, and a new block in those minutes would have
+  left a single address in the rule. Found in a user's log.
+- **The update notice goes away after the update.** *LockWall X is available* stayed after that version was
+  installed with the Update button, when the check had been started from the About page while automatic
+  checking was off, which is the default.
+
+### Added
+- **A critical alert, Blocks are NOT being applied.** An address had to be blocked but could not be written
+  to the firewall rule. The alert names the rule and the reason and comes again once an hour while this
+  lasts; *Blocks are applied again* follows when a block goes through.
+- **The installer names its version.** The first and the last screen of the Setup Wizard show it, *Welcome
+  to the LockWall 3.1.0 Setup Wizard*, the error screen does too, and the file properties show it before
+  the installer is run: Properties, Details, Subject. The file name `LockWall-Setup-x64.msi` stays the same
+  for every release.
+
+---
+
 ## [3.0.2] — 2026-11-30
 
 Full notes: [release v3.0.2](https://github.com/SMSerg2000/LockWall/releases/tag/v3.0.2).
