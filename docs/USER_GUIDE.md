@@ -262,6 +262,20 @@ network card, or Windows identifies the network differently after a restart). Si
 button on this page. Turning on a profile that is not in use changes nothing for
 current connections.
 
+Since 3.2.0 such a profile also gets one warning in Telegram/Email when LockWall starts,
+one when another unused profile is switched off, and a message when every profile is on
+again, with no hourly reminders: it is a server setting, not an outage. On our mail server,
+a domain member, Private and Public were off: had it lost its domain controller, Windows
+would have treated the network as Public, and the firewall and every block would have
+stopped. There it was Group Policy that turned them off, and a local switch cannot win
+against a policy: Windows answers "Ok." and keeps the profile off. LockWall now tells the
+two apart. A profile turned off by Group Policy is marked so on this page and in the
+banner, the button leaves it alone, and the advice is to change the GPO (Windows Defender
+Firewall with Advanced Security, Windows Defender Firewall Properties, the profile's tab,
+Firewall state: On). After the button is used, LockWall checks the firewall again; a
+profile that is still off is reported as not enabled, and the automatic revert covers
+only the profiles that did go on.
+
 Since 2.5.1 it also keeps watching **while it runs**: the state is re-read every
 five minutes, and since 2.7.3 a lighter check runs every ten seconds in between, so
 a firewall switched off even for a minute is noticed (on one of our servers it was off
@@ -316,6 +330,21 @@ it read and waits; it does not take the silence for an empty rule. Before 3.1.0 
 removed every block from LockWall's records and, five minutes later, wrote them back as
 *Synced from firewall*, without their reasons.
 
+Sometimes the rule is fine and Windows itself refuses (3.2.0): COM cannot start, or a new process
+such as netsh cannot start (code 0xC0000142). The usual cause is that Windows has run out of
+desktop heap, the memory that all services share for their windows and consoles; a process that
+leaks consoles can eat it within a day. Restarting the LockWall service does not help then, only
+restarting Windows does, and the alert says so and gives the COM error code. If COM fails while
+the list still fits a netsh command, LockWall writes it through netsh and checks it the same way.
+The alert also survives a restart of the service or of Windows: **Blocks are applied again**
+comes with the first block written after it.
+
+LockWall also watches the System log for Win32k event 243, which Windows writes when the desktop
+heap runs out, and sends the warning **Windows ran out of desktop heap** at once. On our server
+the event came fourteen and a half hours before blocks started to fail. Restart Windows when you
+can; if the warning comes back about a day after every restart, a process on the server keeps
+eating the heap, and a growing number of conhost.exe processes is the usual sign.
+
 #### If the firewall is on but lets inbound traffic in
 
 Windows Firewall can be switched on and still let almost everything through: each
@@ -348,7 +377,9 @@ banner and the same *Block inbound by default* button (before, only a line in th
    confirm that access still works (*Confirm*, or `lockwall.exe confirm-firewall`).
 
 Outbound stays as it was. If the setting comes from Group Policy, LockWall does not touch
-it and tells you to change it in the GPO.
+it and tells you to change it in the GPO. Before 3.2.0 this missed a policy for the Private
+profile: LockWall looked for it under the name the local settings use (StandardProfile),
+while Group Policy writes PrivateProfile.
 
 #### If Windows stops writing the Security log
 
@@ -398,6 +429,22 @@ a fix, a policy is setting it — look there.
 > "Do not overwrite" on purpose, for audit requirements. It tells you, and fixes it
 > when you ask.
 
+**When the log keeps less than a day (3.2.0).** A log set to overwrite does not stop, but
+once it reaches its maximum size it forgets: the oldest events go first. Detection does not
+suffer, since LockWall reads new events every second, but an investigation does. On one of
+our servers the log kept exactly a day, and the logon of the person who had switched the
+firewall off was already gone by the time we looked; on another it kept less than an hour.
+If the log is full and its oldest event is younger than 24 hours, LockWall says so in an amber
+banner, in the *Windows Security log* section of this page, in `lockwall.exe
+security-log-status` and once a day in its log. The advice names a size that would keep a day
+at the current rate and the `wevtutil` command that sets it, or the Group Policy setting if
+the size comes from a policy. When most of the latest events come from the Windows Filtering
+Platform (event 5156, "a connection was allowed"), the advice also gives the `auditpol` command
+that turns that audit off: LockWall does not use those events, and on the server that kept
+less than an hour they were 95% of the log. A log that was cleared recently and is still
+filling up is not reported. LockWall changes neither the size nor the audit settings itself,
+and sends no alert: on some servers the history moves around the one-day mark every day.
+
 **When only failed logons are audited.** Windows audits successful logons too by default,
 so a live server writes dozens of events an hour and a day of silence means a problem.
 On one of our servers the audit policy had lost everything but failed logons: the log was
@@ -437,6 +484,14 @@ A setting that keeps flipping by itself (on one of our servers Defender re-initi
 Tamper Protection every fifteen minutes) is reported twice; the third time LockWall says it
 is muting that setting and writes further flips to the log only, until the setting has
 stayed unchanged for a day (2.7.4).
+
+Right after Windows starts, Defender on some servers switches Tamper Protection off for two or
+three minutes and then back on. LockWall starts at about the same time and used to send an
+alarming "settings were weakened" message, while the switch back on went only to its log.
+Since 3.2.0 a weakened setting in the first ten minutes after Windows starts is checked again
+five minutes later, by reading that very value from the registry: if it is back, there is a
+line in the log and no alert; if it is still weakened, or cannot be read, the alert goes out
+and says that it was checked again.
 
 On a server with another antivirus the Defender service is usually disabled; LockWall
 notes that once at start and stays quiet. LockWall never changes anything in Defender.
@@ -680,6 +735,20 @@ detection:
   counter_mode: shared           # shared or separate
 ```
 
+> **Logon types and the protections that need them (3.2.0):** a failed OWA sign-in arrives
+> as logon type 8. A failed RDP logon arrives as type 3 when RDP requires Network Level
+> Authentication (NLA), and as type 10 when it does not. SMB and NTLM logons are type 3.
+> When a protection that is on misses its type (OWA protection without 8, RDP with NLA
+> without 3, RDP without NLA without 10, network protection without both 3 and 8),
+> LockWall says so in four places. An amber banner on every page gives the number of such
+> failed logons in the last 24 hours. The *Failed logons* check on the Health page turns
+> amber. The log gets a warning at start and whenever the RDP setting changes. And
+> `lockwall.exe security-log-status` names the gap. Early versions advised
+> `logon_types: [10]` for mail servers; do not use it. On one of our mail servers it hid
+> every failed OWA sign-in for half a year, about two hundred a day, while the log said
+> *OWA protection ENABLED*. A number written as a string, such as `"10"`, is now read as the
+> number; before 3.2.0 it made LockWall skip every logon.
+
 #### `progressive_blocking`
 
 ```yaml
@@ -844,6 +913,18 @@ ssh_protection:
 > SQL logon ever arrives without an address LockWall can read, it writes a warning to
 > the log at most once an hour instead of skipping it silently.
 
+> **Bait accounts (3.2.0):** nobody outside has a reason to log in to SQL Server as `sa`.
+> A failed SQL Server login under one of the names in `detection.sql_bait_accounts`
+> (`[sa]` by default; *Settings → SQL Server Protection → Bait accounts*) from an external
+> address is blocked at the first attempt, for the usual block duration, and the block is
+> marked BAIT. Your own networks (private ranges) and the whitelist are not affected: an
+> application of yours with an old `sa` password still meets the ordinary limit. An empty
+> list turns this off. Why: attacks on `sa` come from hundreds of addresses, each trying
+> rarely. In one week in December our servers saw about 390 external addresses fail as
+> `sa`, 326 of them on a single server. Even the most persistent tried only about twenty
+> times in the week, five on average, which stays under both the regular limit and the
+> slow brute-force limit, so none was blocked.
+
 #### `adfs_protection` (3.0.0)
 
 ```yaml
@@ -1006,7 +1087,9 @@ When an alert cannot go out because the network or DNS is down, LockWall keeps i
 is back. The message starts with ⏱ and the time it could not be sent. A wrong bot token, chat or
 SMTP password is not retried: fix the settings and press **Send Test**. The file holds only the
 message texts, no tokens or passwords. The test message from Settings is never delayed: it shows
-the error right away.
+the error right away. Since 3.2.0 the file is written to disk before it replaces the old one, and
+if it cannot be read, for example full of zeros after a power cut, LockWall sets it aside as
+`notify_outbox.json.unreadable-<date>`, says so once in the log and starts an empty queue.
 
 ### Email
 
@@ -1288,6 +1371,81 @@ once an hour per address, with the user names it tried. Nothing is blocked. On o
 looked at, two internal machines tried one service account tens of thousands of times in a few
 minutes, and nobody knew. Thresholds: [`whitelist_flood`](#whitelist_flood-300-inside-detection).
 
+### Failed logons LockWall does not count (3.2.0)
+
+Not every failed logon in the Security log reaches the count:
+- a failure whose logon type is not in `detection.logon_types` is skipped;
+- a failure without a client address is skipped, because there is nothing to block (on our
+  mail server, POP3 and SMTP failures carry no address);
+- a failure is skipped when its protection is off.
+
+Before 3.2.0 all of this went to the debug log only. A server could look quiet while hundreds
+of failures a day went past. The Health page now has a *Failed logons* check. It lists the
+logon types LockWall listens to and, for the last 24 hours, how many failures were not
+counted, why, and from how many addresses. Every six hours the service log gets the same
+summary. Nothing here blocks anyone: it shows what LockWall does not see, so that you can
+decide.
+
+The counts live in the memory of the service: after a restart, an update included, they
+start again. Until a day has passed, the banner and the Health page say since when they
+count, for example "LockWall has been counting them since 18:12: none yet".
+
+### Failed logons that are not a password attack (3.2.0)
+
+Windows writes down why a logon failed, and LockWall now reads the reason. It does not
+count a failure where the password was right but a rule refused the logon, or where the
+domain itself failed:
+- the password has expired or must be changed, or the account has expired;
+- the logon came outside the allowed hours, from a computer the account may not use, with
+  a logon type the account may not use, or was stopped by the authentication firewall;
+- no domain controller was available, the Netlogon service was not running, or the clocks
+  of the server and the domain controller differed too much.
+
+So a user of yours whose password has just expired is no longer blocked. Such failures go
+to the log, once an hour per address and reason, and to the *Failed logons* check on the
+Health page. A wrong password, an account that does not exist, a disabled account and a
+locked-out account count as before.
+
+### A device that keeps failing with an old account (3.2.0, Exchange servers)
+
+A computer or a phone with a saved account that was removed or disabled keeps trying it,
+often in bursts: Outlook, a mail app on a phone, a mapped drive. One branch computer of ours
+failed 148 times on our mail server in 11 hours, up to 88 times in 10 minutes. The usual limit
+would block it at once, and with it every computer behind the same address.
+
+This applies only on a server where Exchange Server is installed: that is where such devices
+are, and the startup log says so. On other servers the usual count applies, because bots that
+try one name over RDP look the same: on one of our servers, in one night, 55 addresses tried
+`Administrator` or `admin`, names that do not exist there, and one of them failed 845 times in
+four hours.
+
+On an Exchange server, when every failure from an address is under one account, and Windows
+says that the account does not exist or is disabled, LockWall does not block the address:
+nothing can be guessed that way. The failures are still recorded. After an hour of this, a 💻 warning names the
+address, the computer and the account, once a day. For a disabled account, when Windows says
+the logon data was right, the warning adds that the device has the account's password and
+would log on if the account were enabled again. As soon as the address tries another account
+or a wrong password, the usual count applies, with every failure it made. Trying many names
+that do not exist is still blocked.
+
+### Microsoft 365 is never blocked on an Exchange server (3.2.0)
+
+In a hybrid setup Exchange Online connects to your Exchange server itself, for calendars,
+mailbox moves and mail. When an account it uses is disabled or gets a new password, its
+failures pile up, and LockWall would block Microsoft 365 and break the hybrid setup. On one
+of our mail servers an Exchange Online address failed 19 times a day under a disabled
+account.
+
+When Exchange Server is installed on the server, LockWall never blocks the addresses of
+Exchange Online, and never blocks a /24 that touches them. The addresses come from Microsoft's
+published list for Exchange, the version of 30 November 2026. Failures from these addresses
+are still counted on the dashboard and in Analytics. A burst over the
+[`whitelist_flood`](#whitelist_flood-300-inside-detection) limit (50 failures in 10 minutes by
+default) sends a 🔁 warning that names Microsoft 365. When it comes, check the hybrid setup
+and the migration batches in Microsoft 365: a batch nobody set up can be someone trying
+passwords against your server. A logon after failures from such an address raises no alert.
+The Health page and the service log say when this protection is on.
+
 ### Open connections are cut on a block (3.0.0)
 
 A Windows Firewall rule stops new connections and leaves the open ones alone. HTTPS keeps a
@@ -1533,6 +1691,16 @@ until the database was edited by hand. On the first start of 2.9.1, entries that
 database had are added to `config.yaml` and shown in Settings, with a warning in the log, so the
 upgrade itself never takes protection away; remove them in Settings if they are not needed.
 IPv6 addresses and subnets are accepted too (`2001:db8::/32`).
+
+Since 3.2.0 every row is checked. An entry that is not an address or a network used to be kept
+and silently match nothing: on our servers there were an address with a port
+(`192.168.1.27:3939`) and an address with its last number missing (`192.168.1.`). And
+`192.168.1.0/16` was read as `192.168.0.0/16`, 65,536 addresses, where the writer most likely
+meant one network of 256. Settings now refuses to save such a row, saves nothing else either,
+and says which row it is and how to write it; a row already in `config.yaml` is marked in red on
+the Settings page, an amber banner on every page names it, and the service log warns about it at
+start. LockWall never rewrites a row by itself. An address with the mask of its own network,
+such as `192.168.1.5/24`, is fine: it means `192.168.1.0/24`.
 
 ---
 

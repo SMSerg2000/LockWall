@@ -7,6 +7,61 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [3.2.0] — 2026-12-10
+
+Full notes: [release v3.2.0](https://github.com/SMSerg2000/LockWall/releases/tag/v3.2.0).
+
+### Added
+- **LockWall says which failed logons it does not see.** When a protection that is on does not listen to the
+  logon type its failures arrive with, such as OWA protection without logon type 8, or RDP with Network Level
+  Authentication without type 3, a banner, the Health page, the log and `lockwall.exe security-log-status`
+  say so. The Health page counts the failed logons that never reached the count, with the reason and the
+  number of addresses; until the service has run for a day, it says since when it counts. On our mail server
+  failed OWA sign-ins had gone uncounted for half a year.
+- **Microsoft 365 is never blocked on an Exchange server.** In a hybrid setup Exchange Online connects to the
+  server itself. When Exchange Server is installed, the addresses of Exchange Online (Microsoft's published
+  list of 30 November 2026) and any /24 that touches them are never blocked; their failures are still
+  counted, and a burst sends a warning.
+- **A device stuck with an old account, on Exchange servers.** When every failure from an address is under
+  one account that does not exist or is disabled, LockWall does not block the address, since nothing can be
+  guessed that way, and after an hour a 💻 warning names the address, the computer and the account. This
+  applies only on Exchange servers: elsewhere bots that try one name over RDP look the same, and they are
+  blocked as before.
+- **The sa bait for SQL Server.** A failed login as `sa` from an external address is blocked at the first
+  attempt; the list of bait names is the setting `detection.sql_bait_accounts`. In one week about 390
+  external addresses tried `sa` on our servers, each too rarely to be blocked.
+- **A warning when the Security log keeps less than a day**, with the size that would keep a day and the
+  command that sets it, and the command that turns off the Windows Filtering Platform audit when its noise
+  fills the log.
+- **Whitelist rows are checked.** An address with a port, an address with a number missing and a mask that
+  most likely means another network are refused in Settings, and rows already in `config.yaml` are named in
+  a banner and in the log at start, with how to write them.
+
+### Changed
+- **Failed logons that are not a password attack no longer count:** the password was right but a rule
+  refused the logon (an expired password or account, the logon hours, a computer or a logon type the account
+  may not use, the authentication firewall), or the domain failed. A user whose password has just expired is
+  no longer blocked.
+- **When Windows itself fails, the alert says so** and advises restarting Windows rather than the service;
+  an open alert survives a restart so that the all-clear comes, and Win32k event 243, the desktop heap
+  running out, brings a warning hours before blocks fail.
+- **A firewall profile switched off by Group Policy is named as such.** The Enable button leaves it alone and
+  says which Group Policy setting to change, and after Enable LockWall checks that the profiles went on. An
+  unused profile that is off sends one warning.
+- **A Defender setting weakened in the first ten minutes after boot** is checked again five minutes later
+  before LockWall alerts.
+
+### Fixed
+- **A firewall profile turned off by Group Policy was reported as on:** LockWall looked for the policy under
+  a wrong name.
+- **The auditpol commands in LockWall's advice work in PowerShell and on Windows in any language:** the
+  subcategory is given by its GUID, in quotes.
+- **A queue of alerts that cannot be read is set aside** with one line in the log, instead of a warning
+  every minute, and the queue is written to disk before it replaces the old file, so a power cut no longer
+  leaves zeros.
+
+---
+
 ## [3.1.0] — 2026-12-01
 
 Full notes: [release v3.1.0](https://github.com/SMSerg2000/LockWall/releases/tag/v3.1.0).
