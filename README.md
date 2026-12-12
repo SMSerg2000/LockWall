@@ -15,6 +15,35 @@
 
 </div>
 
+<p align="center"><img src="docs/images/dashboard.png" alt="LockWall dashboard: failed logons and blocks in the last 24 hours, the top attackers, and the state of each protection" width="820"></p>
+
+---
+
+## 🚀 Quick Start
+
+1. **Download** [`LockWall-Setup-x64.msi`](https://github.com/SMSerg2000/LockWall/releases/latest) (~14 MB)
+2. **Run the installer** (accept the license) — it installs to `C:\LockWall` and registers + starts the Windows service automatically
+3. **Open the web UI**: http://127.0.0.1:8880/
+4. **Login**: `admin` / `lockwall` (you'll be forced to change the password)
+
+That's it — LockWall is now watching your Event Log and blocking attackers.
+
+### ⚠️ First-time setup — whitelist your network!
+
+**Before exposing the server**, add your trusted networks to the whitelist
+(Settings → Whitelist in the web UI, or `C:\LockWall\config\config.yaml`):
+
+```yaml
+whitelist:
+  - 127.0.0.1
+  - "::1"
+  - 192.168.1.0/24      # Your local network
+  - 10.0.0.0/8          # VPN
+  - 203.0.113.5         # Your public IP
+```
+
+This prevents you from ever locking yourself out.
+
 ---
 
 ## What is LockWall?
@@ -79,33 +108,6 @@ RDP brute-force is one of the most common attacks on internet-facing Windows ser
 - ☁️ **Self-hosted** — no cloud backend, no external agents; your data stays on your server
 - 🔒 **Authentication** — login, RBAC, session timeout, forced password change
 - 🗝️ **Encrypted secrets** — the Telegram token and the SMTP password in `config.yaml` are encrypted for the server (Windows DPAPI) and never shown in Settings
-
----
-
-## 🚀 Quick Start
-
-1. **Download** [`LockWall-Setup-x64.msi`](https://github.com/SMSerg2000/LockWall/releases/latest) (~14 MB)
-2. **Run the installer** (accept the license) — it installs to `C:\LockWall` and registers + starts the Windows service automatically
-3. **Open the web UI**: http://127.0.0.1:8880/
-4. **Login**: `admin` / `lockwall` (you'll be forced to change the password)
-
-That's it — LockWall is now watching your Event Log and blocking attackers.
-
-### ⚠️ First-time setup — whitelist your network!
-
-**Before exposing the server**, add your trusted networks to the whitelist
-(Settings → Whitelist in the web UI, or `C:\LockWall\config\config.yaml`):
-
-```yaml
-whitelist:
-  - 127.0.0.1
-  - "::1"
-  - 192.168.1.0/24      # Your local network
-  - 10.0.0.0/8          # VPN
-  - 203.0.113.5         # Your public IP
-```
-
-This prevents you from ever locking yourself out.
 
 ---
 
