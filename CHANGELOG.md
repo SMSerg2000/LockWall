@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [3.2.2] — 2026-12-12
+
+Full notes: [release v3.2.2](https://github.com/SMSerg2000/LockWall/releases/tag/v3.2.2). 3.2.1 was a beta-only build;
+everything in it is here.
+
+### Added
+- **A button for a Security log that keeps less than a day.** The *Windows Security log* section of the Health page
+  has a **Raise the log to ...** button next to the advice, and `lockwall.exe raise-security-log` does the same from a
+  console. It sets the maximum size to the size the advice names, up to 1 GB, and removes no events. It changes
+  nothing, and says why, when Group Policy sets the size, when the log is set to "Do not overwrite events" or when
+  less than 2 GB of the disk would stay free. Only an administrator can press it, and the action is recorded in the
+  Audit Log. On one of our servers the default 20 MB kept 2 hours of events; 256 MB keeps about a day.
+
+### Fixed
+- **Setup no longer hangs after a click on a console window.** Setup ran LockWall's service steps as console
+  programs, and a click on their window in the first seconds held all output, so Setup waited forever with an empty
+  log. The steps now run without a console window, and their output goes to the Setup log. When 3.2.2 replaces
+  3.2.0 or an older version, the older version is still removed by its own Setup, so its windows can flash once
+  more: do not click them.
+- **Banners change as soon as a button has done its work.** The banners at the top of every page were drawn only
+  when a page was loaded, so after **Enable**, **Fix**, **Raise the log** or any other button a solved problem stayed
+  on the page until it was reloaded. Now the page reads the banners again after every action.
+
 ## [3.2.0] — 2026-12-10
 
 Full notes: [release v3.2.0](https://github.com/SMSerg2000/LockWall/releases/tag/v3.2.0).

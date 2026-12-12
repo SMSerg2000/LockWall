@@ -159,6 +159,13 @@ If you haven't added your network yet — do it now via `config.yaml` or **Block
 
 ## Web Interface
 
+**Banners at the top of every page.** Problems that need you, such as a firewall that is off or a
+Security log that keeps less than a day, appear as red or amber banners at the top of every page.
+Since 3.2.2 they change as soon as a button has done its work: after *Enable*, *Fix*, *Raise the
+log* or any other action, the page reads the banners again, so a problem that is solved goes away
+at once and one that is not stays. Before 3.2.2 a banner stayed until the page was reloaded. The
+cross on a banner hides it until the next page or the next action.
+
 ### Dashboard (`/`)
 
 Main monitoring panel:
@@ -442,8 +449,24 @@ the size comes from a policy. When most of the latest events come from the Windo
 Platform (event 5156, "a connection was allowed"), the advice also gives the `auditpol` command
 that turns that audit off: LockWall does not use those events, and on the server that kept
 less than an hour they were 95% of the log. A log that was cleared recently and is still
-filling up is not reported. LockWall changes neither the size nor the audit settings itself,
-and sends no alert: on some servers the history moves around the one-day mark every day.
+filling up is not reported.
+
+**Raising it with one click (3.2.1).** Next to the advice, the *Windows Security log* section
+has a *Raise the log to ...* button, and `lockwall.exe raise-security-log` does the same on a
+server without a browser. It sets the maximum size to the size the advice names, but not above
+1 GB: a larger log is slow to open and takes room on small disks, and a log that needs more
+than 1 GB for a day is usually filled by one noisy audit, which is the thing to turn off. No
+events are removed; the log fills the new room over the next hours, so a day of history builds
+up in a day. The amber banner goes away at once, because the log is no longer full. LockWall
+checks that Windows took the new size and records the action in the Audit Log. It refuses, and
+says why, if Group Policy sets the size (a local change would be reverted), if the log is set
+to "Do not overwrite events" (fix that first with the Fix button) or if less than 2 GB of the
+disk that holds the log would stay free once the log has grown. Only an administrator can press
+it. On one of our servers the default 20 MB kept 2 hours of events; 256 MB keeps about a day.
+
+LockWall never changes the size by itself, only when an administrator presses the button or
+runs the command, and it does not touch the audit settings. It sends no alert about a short
+history: on some servers the history moves around the one-day mark every day.
 
 **When only failed logons are audited.** Windows audits successful logons too by default,
 so a live server writes dozens of events an hour and a day of silence means a problem.
@@ -626,6 +649,7 @@ They are for advanced or manual control. All commands run as Administrator:
 | `lockwall.exe adfs-status` | AD FS protection: auditing, sign-in failures today and this week (exit code 0 = fine, 1 = LockWall cannot see AD FS attacks or AD FS lost its domain, 2 = no AD FS on this server) |
 | `lockwall.exe enable-adfs-audit` | Audit AD FS sign-ins: Application Generated success and failure (events 411 and 1202) |
 | `lockwall.exe fix-security-log [-y]` | Save a copy of the Security log and switch it to "Overwrite events as needed" |
+| `lockwall.exe raise-security-log [-y]` | Raise the maximum size of a Security log that keeps less than a day to the size the advice names, up to 1 GB |
 | `lockwall.exe check-update` | Check whether a newer release is available (installs nothing) |
 | `lockwall.exe update [-y]` | Download, verify and install the latest release now |
 | `lockwall.exe run --web` | Console mode (debugging) |
@@ -1784,6 +1808,19 @@ a question nobody can see or answer, so the installer waits forever.
 
 Open Task Manager and end the `lockwall.exe` process; the installation continues
 on its own and nothing is lost. Updates from 2.4.0 onwards never ask anything.
+
+### Setup of 3.2.0 or older hangs after a click on the black window
+
+Setup up to 3.2.0 ran LockWall's service steps as console programs, and a black console
+window appeared for a few seconds. A click on it put the console into selection mode,
+which holds all output: `lockwall.exe` stopped at its first log line, and Setup waited
+forever with the progress bar full. End the `lockwall.exe` process in Task Manager; Setup
+reports an error and rolls back. Then run it again and leave the mouse alone until it
+finishes.
+
+From 3.2.1 these steps run without a console window. When 3.2.1 replaces an older version,
+the older version is still removed by its own Setup, so its windows can flash once more:
+do not click them.
 
 ### Setup "did not finish" the moment it starts
 
