@@ -492,8 +492,25 @@ through the same Telegram/Email channels and in its own log:
 - **a detection** — the threat name and severity, where it was found, the process and
   user it ran under, and what Defender did (quarantined, removed, blocked, or could not
   remove). If the threat ran inside SQL Server, the message says so: someone with a
-  SQL Server login started it. Four or more detections within a minute come as one
+  SQL Server login started it. If it came from the web server process (`w3wp.exe` of IIS,
+  or `php-cgi.exe` under it), the message says that this looks like a break-in through a
+  website on the server (3.2.3). Four or more detections within a minute come as one
   digest; after ten alerts in an hour the rest go to the log only.
+- **detections that keep coming** (3.2.3) — while Defender keeps finding threats, once an
+  hour comes the reminder *Microsoft Defender keeps finding threats*: how many detections
+  since the first one, how many since the last message, how many were not sent one by one
+  because of the ten-an-hour limit, and the latest one. An hour without new detections
+  ends the series.
+- **high or severe detections of the last 24 hours** (3.2.3) — a red banner on every page
+  with their number and the latest one, until a day has passed since the last of them. The
+  banner comes back after a restart of the service: LockWall reads the last day of the
+  Defender log when it starts.
+- **a detection of LockWall itself** (3.2.4) — when the main file is LockWall's own
+  `lockwall.exe` (of the service, or the temporary copy that installs an update), it comes
+  as an ordinary alert, without the banner and without the hourly reminder. Until LockWall
+  is code-signed, Defender sometimes takes it for a threat of severe level, and a false
+  alarm of a break-in would teach you to ignore the red banner. Any other file in the same
+  folders is treated like any detection.
 - **real-time protection switched off** — also malware or virus scanning switched off,
   an engine failure, the Defender service not running, or Defender disabled by policy:
   an alert, a red banner on every page, a reminder every hour, and a message when
@@ -523,6 +540,11 @@ Why: on one of our own servers Defender detected a hacking tool inside SQL Serve
 days before the server was encrypted, caught it again twice, and on the day of the attack
 cloud protection, sample submission and real-time protection were switched off within
 three seconds. All of it was in the Defender event log; nobody was reading it.
+
+And why the reminder and the banner: in December 2026 another of our servers was broken
+into through a website. From the first minute LockWall sent the Defender detections to
+Telegram, marked as critical, and for 34 hours nobody noticed them among dozens of other
+messages that night. The first detection there came from the web server process.
 
 Switch it off in **Settings → Microsoft Defender** or in `config.yaml`:
 
@@ -800,6 +822,17 @@ detection:
     time_window_hours: 24    # ...within this many hours, all sources together
 ```
 
+#### `unknown_accounts` (3.3.0, inside `detection`)
+
+```yaml
+detection:
+  unknown_accounts:
+    enabled: true
+    unique_usernames: 5         # different accounts that do not exist, from one address...
+    time_window_hours: 24       # ...within this many hours
+    block_duration_minutes: 0   # 0 = permanent
+```
+
 #### `subnet_blocking` (2.9.0, inside `detection`)
 
 ```yaml
@@ -807,7 +840,7 @@ detection:
   subnet_blocking:
     enabled: true
     min_addresses: 3            # different addresses of one /24 blocked...
-    window_minutes: 60          # ...within this many minutes: block the whole /24
+    window_minutes: 60          # all blocked now count; plus those unblocked within this many minutes (0: none)
     block_duration_minutes: 1440  # one day; 0 = permanent
 ```
 
@@ -1256,6 +1289,32 @@ or Progressive Blocking), the reason reads *Slow brute force*, the Blocked IPs p
 blocked. The rule is on by default and can be tuned in Settings; it switches itself off if its
 window is not longer than `time_window_minutes`.
 
+### Accounts that do not exist (3.3.0)
+
+A bot that guesses names slowly stays below both rules above. Since July 2026 a bot on rented
+servers tried our warehouses over RDP with a list of warehouse and accounting names (`SKLAD`,
+`BUH002`, `MAGAZIN4` and the like, in Latin and Cyrillic letters). Until October it went fast
+enough for the password spray rule; then it slowed down to one name every 12 to 19 minutes, and
+only the slow brute force rule caught it, on the 20th attempt of a day, and for an hour, a day
+or a week by the ladder, after which it came back. Your own people type their own name; a bot
+works through a list. So:
+
+```yaml
+detection:
+  unknown_accounts:
+    enabled: true
+    unique_usernames: 5
+    time_window_hours: 24
+    block_duration_minutes: 0
+```
+
+5 different accounts that do not exist (Windows answers *no such user*, `0xC0000064`) from one
+address within 24 hours → permanent block, like a password spray. Names are compared without
+letter case, as Windows does. A wrong password for an account that exists does not count here,
+and a device that keeps trying one old account is not affected. Addresses of your own private
+networks are blocked for a day at most, and whitelisted addresses never. The alert says
+*ACCOUNTS THAT DO NOT EXIST* with 🔍.
+
 ### Subnet blocking (2.9.0)
 
 Botnets often rent a whole /24 and try a few passwords from each of its addresses, each one
@@ -1271,6 +1330,19 @@ detection:
     window_minutes: 60
     block_duration_minutes: 1440
 ```
+
+**Since 3.3.1 every address of the /24 that is blocked now counts, however long ago it was
+blocked**, and `window_minutes` (60) adds the addresses that were unblocked within that many
+minutes. The slow bot above had addresses of the same /24 blocked hours and days apart, and the
+old 60-minute window was never filled. (In the beta 3.3.0 the blocks in force counted only with
+`window_minutes: 0`, while Save in Settings had long written 60 into most configuration files.)
+When the service starts, LockWall blocks every
+/24 where enough addresses are blocked already and sends one summary instead of an alert per
+subnet; on one of our servers that was 39 subnets at once. And when the block of a subnet ends
+while its addresses are still blocked, the subnet goes at once to the next step of the ladder.
+Since 3.3.2 that also comes as one summary, *N subnets blocked again*, with the new term of each
+subnet: the subnets blocked at start end their day in the same minute. Both summaries say how
+many blocked addresses block a subnet (`min_addresses`) and for how long each subnet is blocked.
 
 Only public IPv4 is aggregated. Private ranges, CGNAT and IPv6 are never blocked as a subnet,
 and neither is a /24 that overlaps the whitelist or holds this server's own public address.

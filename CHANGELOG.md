@@ -7,6 +7,51 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [3.3.2] — 2026-12-19
+
+Full notes: [release v3.3.2](https://github.com/SMSerg2000/LockWall/releases/tag/v3.3.2). 3.2.3, 3.2.4, 3.3.0 and
+3.3.1 were beta-only builds; everything in them is here.
+
+### Added
+- **A permanent block for an address that tries accounts that do not exist.** Five different accounts that do not
+  exist (Windows answers *no such user*) from one address within 24 hours block it for good, like a password spray; a
+  wrong password for an account that exists does not count. A bot slowed down to one name every 12 to 19 minutes had
+  stayed below the spray rule and was blocked only on the 20th attempt of a day and for a limited time. The setting
+  is `detection.unknown_accounts`; the alert says *ACCOUNTS THAT DO NOT EXIST*.
+- **A reminder every hour while Microsoft Defender detections keep coming.** While Defender keeps finding threats,
+  once an hour comes the critical alert *Microsoft Defender keeps finding threats*: how many detections since the first
+  one, how many since the last message, how many were not sent one by one because of the limit of ten alerts an hour,
+  and which was the latest. The reminder itself is not held back by that limit. An hour without new detections ends
+  the series.
+- **A red banner for high and severe Defender detections.** High and severe detections of the last 24 hours show a red
+  banner on every page of the web interface until a day has passed since the last of them. The banner survives a restart
+  of the service: LockWall reads the last day of the Defender log when it starts, without sending those alerts again.
+
+### Changed
+- **A /24 is blocked by all of its addresses that are blocked now.** 3 addresses of a /24 that are blocked, however
+  long ago, block the whole /24; `detection.subnet_blocking.window_minutes` (60 by default) adds the addresses unblocked
+  within that many minutes, and 0 counts only the blocks in force. At the first start LockWall blocks every such /24
+  at once and sends one summary instead of an alert per subnet, and a subnet whose block ends while its addresses are
+  still blocked goes at once to the next step of the ladder; the subnets of one minute come as one summary too,
+  *N subnets blocked again*, with the new term of each.
+- **A detection from the web server process is called a likely break-in through a website.** When the process is
+  `w3wp.exe` of IIS, or `php-cgi.exe` under it, the alert, the digest, the reminder, the banner and the log say that it
+  looks like a break-in through a website on the server, and that the IIS logs and the site folders are the place to
+  look. The log line is then an error even when Defender removed the threat.
+- **A detection of LockWall's own program is an ordinary alert.** Until LockWall is code-signed, Defender sometimes
+  takes the temporary copy that installs an update, or `lockwall.exe` of the service, for a threat of severe level.
+  Such a detection comes as an ordinary alert, without the red banner and without the hourly reminder: a false alarm
+  of a break-in would teach you to ignore the banner. Any other file in the same folders is treated like any
+  detection.
+
+### Fixed
+- The log line saying that the limit of ten alerts an hour holds Defender alerts back now comes with every new wave,
+  not once while the service runs.
+
+Why: in December one of our servers was broken into through a website. From the first minute LockWall sent the
+Defender detections to Telegram, marked as critical, and for 34 hours nobody noticed them among dozens of other messages
+that night. The first detection there came from the IIS process.
+
 ## [3.2.2] — 2026-12-12
 
 Full notes: [release v3.2.2](https://github.com/SMSerg2000/LockWall/releases/tag/v3.2.2). 3.2.1 was a beta-only build;
