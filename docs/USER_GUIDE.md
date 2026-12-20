@@ -1320,7 +1320,7 @@ networks are blocked for a day at most, and whitelisted addresses never. The ale
 Botnets often rent a whole /24 and try a few passwords from each of its addresses, each one
 staying below the limit or getting blocked on its own. One night one of our servers blocked
 four addresses of the same /24, one by one, within five minutes. When **3 different addresses
-of one /24 are blocked within 60 minutes**, LockWall blocks the whole /24 for a day:
+of one /24 are blocked**, LockWall blocks the whole /24, for good since 3.3.3:
 
 ```yaml
 detection:
@@ -1328,6 +1328,7 @@ detection:
     enabled: true
     min_addresses: 3
     window_minutes: 60
+    permanent: true
     block_duration_minutes: 1440
 ```
 
@@ -1339,19 +1340,24 @@ old 60-minute window was never filled. (In the beta 3.3.0 the blocks in force co
 When the service starts, LockWall blocks every
 /24 where enough addresses are blocked already and sends one summary instead of an alert per
 subnet; on one of our servers that was 39 subnets at once. And when the block of a subnet ends
-while its addresses are still blocked, the subnet goes at once to the next step of the ladder.
-Since 3.3.2 that also comes as one summary, *N subnets blocked again*, with the new term of each
-subnet: the subnets blocked at start end their day in the same minute. Both summaries say how
+while its addresses are still blocked (a subnet blocked for a term before 3.3.3, or with
+`permanent: false`), the subnet is blocked again at once: for good since 3.3.3. Since 3.3.2 that
+also comes as one summary, *N subnets blocked again*, with the new term of each subnet: the
+subnets blocked at start end their term in the same minute. Both summaries say how
 many blocked addresses block a subnet (`min_addresses`) and for how long each subnet is blocked.
 
 Only public IPv4 is aggregated. Private ranges, CGNAT and IPv6 are never blocked as a subnet,
 and neither is a /24 that overlaps the whitelist or holds this server's own public address.
 The block appears on the Blocked IPs page as `x.y.z.0/24`, and the alert says *DISTRIBUTED*
-with 🌐. A day rather than forever, because mobile operators hand out addresses from shared
-pools and your own people may sit in the same /24; a whitelisted address keeps its subnet safe.
+with 🌐. **For good since 3.3.3** (`permanent: true`): a rented /24 that attacked comes back,
+and on our servers a day only let the bot return once the temporary blocks of its addresses
+ended. Mobile operators hand out addresses from shared pools and your own people may sit in the
+same /24: a whitelisted address keeps its subnet safe, and a subnet can be unblocked on the
+Blocked IPs page.
 
-A subnet that comes back is blocked longer each time, the way single addresses are (since 2.9.6,
-with Progressive Blocking on): the next longer step of the Progressive Blocking ladder. With the
+With `permanent: false` a subnet is blocked for `block_duration_minutes` (a day), and a subnet
+that comes back is blocked longer each time, the way single addresses are (since 2.9.6, only
+with Progressive Blocking on, which is off by default): the next longer step of the Progressive Blocking ladder. With the
 default ladder of an hour, a day, a week and permanently, a subnet gets a day, then a week, then
 a permanent block; the alert shows the strike with 🔄. The buttons on the Blocked IPs page work for
 a subnet as for an address (before 2.9.6 they led to *Not Found*).

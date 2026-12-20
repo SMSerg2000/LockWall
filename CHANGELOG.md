@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [3.3.3] — 2026-12-20
+
+Full notes: [release v3.3.3](https://github.com/SMSerg2000/LockWall/releases/tag/v3.3.3).
+
+### Changed
+- **A subnet is blocked for good from its first block.** The ladder of a day, a week and then for good worked for a
+  subnet only with progressive blocking on, which is off by default, so a subnet was blocked for a day at a time and
+  let go once the temporary blocks of its addresses ended. `detection.subnet_blocking.permanent` is on by default, and
+  configuration files saved by earlier versions get it on without any change. A subnet blocked for a day by 3.3.1 or
+  3.3.2 is blocked again for good when its day ends.
+
+### Added
+- **A switch in Settings, *Block such a subnet for good*.** Turned off, a subnet is blocked for the minutes set next to
+  it, and with progressive blocking on, longer each time it comes back.
+
 ## [3.3.2] — 2026-12-19
 
 Full notes: [release v3.3.2](https://github.com/SMSerg2000/LockWall/releases/tag/v3.3.2). 3.2.3, 3.2.4, 3.3.0 and
