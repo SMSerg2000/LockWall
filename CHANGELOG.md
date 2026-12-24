@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [3.3.4] — 2026-12-24
+
+Full notes: [release v3.3.4](https://github.com/SMSerg2000/LockWall/releases/tag/v3.3.4).
+
+### Added
+- **Five failures under accounts that do not exist are enough.** An address outside your network that gets *no such
+  account* five times within 24 hours is blocked for good, whatever the names and however slowly it tries
+  (`detection.unknown_accounts.max_attempts`). Slow bots that stayed below the other limits were blocked only on the
+  20th attempt, hours after they started. A wrong password for an account that exists does not count here; addresses of
+  your own network and every address on a server with Exchange are judged by different names only, as before.
+- **A card in Settings, *Accounts That Do Not Exist*,** with a switch, the number of failed logons, the window and the
+  block time. The switch also covers the rule of five different names from 3.3.0.
+
+### Changed
+- After an address is unblocked, its failures under accounts that do not exist are counted anew, so one more mistake of
+  your own employee does not bring the block back at once.
+
 ## [3.3.3] — 2026-12-20
 
 Full notes: [release v3.3.3](https://github.com/SMSerg2000/LockWall/releases/tag/v3.3.3).

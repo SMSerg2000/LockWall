@@ -828,7 +828,8 @@ detection:
 detection:
   unknown_accounts:
     enabled: true
-    unique_usernames: 5         # different accounts that do not exist, from one address...
+    max_attempts: 5             # failures "no such account" from one outside address (3.3.4; 0: not counted)...
+    unique_usernames: 5         # ...or different accounts that do not exist, from one address...
     time_window_hours: 24       # ...within this many hours
     block_duration_minutes: 0   # 0 = permanent
 ```
@@ -1076,7 +1077,7 @@ Every message starts with an icon that tells its type, so a busy chat can be sea
 
 | Icon | Messages |
 |---|---|
-| ⛔ | An attacker was blocked: RDP, OWA, SQL Server, SSH or AD FS. Inside, 🎯 marks a password spray, 🐢 a slow brute force, 🔄 a repeat offender, 🌐 a whole subnet |
+| ⛔ | An attacker was blocked: RDP, OWA, SQL Server, SSH or AD FS. Inside, 🎯 marks a password spray, 🐢 a slow brute force, 🔍 accounts that do not exist, 🔄 a repeat offender, 🌐 a whole subnet |
 | 🔓 | A successful logon from an address that had just failed several times: the password may have been guessed |
 | 🧱 | Windows Firewall: switched off, back on, inbound connections allowed by default |
 | 🦠 | Microsoft Defender: a detection, protection switched off or weakened |
@@ -1303,17 +1304,36 @@ works through a list. So:
 detection:
   unknown_accounts:
     enabled: true
+    max_attempts: 5
     unique_usernames: 5
     time_window_hours: 24
     block_duration_minutes: 0
 ```
 
-5 different accounts that do not exist (Windows answers *no such user*, `0xC0000064`) from one
-address within 24 hours → permanent block, like a password spray. Names are compared without
-letter case, as Windows does. A wrong password for an account that exists does not count here,
-and a device that keeps trying one old account is not affected. Addresses of your own private
-networks are blocked for a day at most, and whitelisted addresses never. The alert says
-*ACCOUNTS THAT DO NOT EXIST* with 🔍.
+An address outside your network that gets *no such account* (Windows answers `0xC0000064`)
+**5 times within 24 hours** is blocked for good, whatever the names (3.3.4). So is any address that
+tried 5 different accounts that do not exist within 24 hours (3.3.0). Names are compared without
+letter case, as Windows does.
+
+The count of failures is new in 3.3.4. In one night in December 2026 a bot tried one of our
+warehouses in turn as `buh3`, `buh4`, `user10` and `user20`, one name fewer than the rule of
+different names needs, and another bot tried a second warehouse only as `ADMINISTRATOR`, once
+every 13 minutes. Nobody can log on under a name that does not exist, but only the slow brute
+force rule stopped them, on the 20th attempt, six and eight hours after they started.
+
+- A wrong password for an account that exists does not count here; the usual limits do.
+- An address of your own private networks is judged by different names only, and is blocked for a
+  day at most: an office PC with an old saved account should not lose the server.
+- On a server with Exchange only different names count: Outlook and phones with old accounts look
+  the same there.
+- An employee at home who types a wrong account name five times in a day is blocked too. Unblock
+  the address on the Blocked IPs page: its count then starts anew, so one more mistake does not
+  bring the block back.
+- Whitelisted addresses are never blocked.
+
+In Settings (Detection) the card **Accounts That Do Not Exist** has the switch for both, the
+number of failures (0 leaves only the different names), the window and the block time;
+`unique_usernames` is in `config.yaml` only. The alert says *ACCOUNTS THAT DO NOT EXIST* with 🔍.
 
 ### Subnet blocking (2.9.0)
 
