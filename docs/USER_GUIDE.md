@@ -112,7 +112,8 @@ LockWall automatically checks and enables (if needed):
 
 ⚠️ **Add your network to the whitelist as soon as possible**, or you may lock yourself out!
 
-Use **Settings → Whitelist** in the web UI, or edit `C:\LockWall\config\config.yaml`:
+Use **Settings → Whitelist** in the web UI (a click on **IP / CIDR** sorts the list by address, 3.4.0), or edit
+`C:\LockWall\config\config.yaml`:
 
 ```yaml
 whitelist:
@@ -429,47 +430,50 @@ a fix, a policy is setting it — look there.
 > "Do not overwrite" on purpose, for audit requirements. It tells you, and fixes it
 > when you ask.
 
-**When the log keeps less than a day (3.2.0).** A log set to overwrite does not stop, but once
-it reaches its maximum size it forgets: the oldest events go first. On a busy server the
-default 20 MB may hold only a few hours. Detection does not suffer, since LockWall reads new
-events every second, but an investigation does. By the time you look for a logon from last
-night, it may already be gone. If the log is full and its oldest event is younger than 24
-hours, LockWall says so in an amber banner, in the *Windows Security log* section of this page,
-in `lockwall.exe security-log-status` and once a day in its log. The advice names a size that
-would keep a day at the current rate and the `wevtutil` command that sets it, or the Group
-Policy setting if the size comes from a policy. When most of the latest events come from the
-Windows Filtering Platform (event 5156, "a connection was allowed"), the advice also gives the
-`auditpol` command that turns that audit off: LockWall does not use those events, and they can
-fill almost the whole log. A log that was cleared recently and is still filling up is not
-reported.
+**When the log keeps less than a day (3.2.0).** A log set to overwrite does not stop, but once it
+reaches its maximum size it forgets: the oldest events go first. On a busy server the default 20
+MB may hold only a few hours. Detection does not suffer, since LockWall reads new events every
+second, but an investigation does. By the time you look for a logon from last night, it may
+already be gone. If the log is full and its oldest event is younger than 24 hours, LockWall says
+so in an amber banner, in the *Windows Security log* section of this page, in `lockwall.exe
+security-log-status` and once a day in its log. The advice names a size that would keep a day at
+the current rate and the `wevtutil` command that sets it, or the Group Policy setting if the size
+comes from a policy. When most of the latest events come from the Windows Filtering Platform
+(event 5156, "a connection was allowed"), the advice also gives the `auditpol` command that turns
+that audit off: LockWall does not use those events, and they can fill almost the whole log. A log
+that was cleared recently and is still filling up is not reported.
 
-**Raising it with one click (3.2.1).** Next to the advice, the *Windows Security log* section
-has a *Raise the log to ...* button, and `lockwall.exe raise-security-log` does the same on a
-server without a browser. It sets the maximum size to the size the advice names, but not above
-1 GB: a larger log is slow to open and takes room on small disks, and a log that needs more
-than 1 GB for a day is usually filled by one noisy audit, which is the thing to turn off. No
-events are removed; the log fills the new room over the next hours, so a day of history builds
-up in a day. The amber banner goes away at once, because the log is no longer full. LockWall
-checks that Windows took the new size and records the action in the Audit Log. It refuses, and
-says why, if Group Policy sets the size (a local change would be reverted), if the log is set
-to "Do not overwrite events" (fix that first with the Fix button) or if less than 2 GB of the
-disk that holds the log would stay free once the log has grown. Only an administrator can press
-it.
+A log of 4 GB, the largest size LockWall suggests, that still keeps less than a day (3.4.0) has no
+banner: its size is not the problem. This page says which events fill it. On an AD FS server these
+are usually events 501, 510 and 410 of the AD FS audit, which LockWall reads for failed sign-ins:
+leave that audit on. Every sign-in writes about a dozen of them, so the log grows with the number
+of sign-ins, and an application that asks for a new token on every call fills it fastest.
 
-LockWall never changes the size by itself, only when an administrator presses the button or
-runs the command, and it does not touch the audit settings. It sends no alert about a short
-history: the history can hover around one day, and such an alert would keep coming and going.
+**Raising it with one click (3.2.1).** Next to the advice, the *Windows Security log* section has
+a *Raise the log to ...* button, and `lockwall.exe raise-security-log` does the same on a server
+without a browser. It sets the maximum size to the size the advice names, but not above 1 GB: a
+larger log is slow to open and takes room on small disks, and a log that needs more than 1 GB for
+a day is usually filled by one noisy audit, which is the thing to turn off. No events are removed;
+the log fills the new room over the next hours, so a day of history builds up in a day. The amber
+banner goes away at once, because the log is no longer full. LockWall checks that Windows took the
+new size and records the action in the Audit Log. It refuses, and says why, if Group Policy sets
+the size (a local change would be reverted), if the log is set to "Do not overwrite events" (fix
+that first with the Fix button) or if less than 2 GB of the disk that holds the log would stay
+free once the log has grown. Only an administrator can press it.
+
+LockWall never changes the size by itself, only when an administrator presses the button or runs
+the command, and it does not touch the audit settings. It sends no alert about a short history:
+the history can hover around one day, and such an alert would keep coming and going.
 
 **When only failed logons are audited.** Windows audits successful logons too by default, so a
-live server writes dozens of events an hour and a day of silence means a problem. When the
-audit policy records only failed logons, the log is fine, but a day without RDP attacks leaves
-it empty, and LockWall used to report it as silent. Worse, the alert about a successful logon
-after failed attempts cannot work there: it reads event 4624, which Windows does not write.
-Since 2.9.6 LockWall checks this too. With successful logons not audited, a quiet log is not an
-alarm; instead an amber banner and the *Audit successful logons* button on this page (or
-`lockwall.exe enable-success-audit`) turn it on. Failed-logon auditing stays as it is, and
-LockWall does not change this setting on its own: on a busy server event 4624 makes the log
-turn over faster.
+live server writes dozens of events an hour and a day of silence means a problem. When the audit
+policy records only failed logons, the log is fine, but a day without RDP attacks leaves it empty,
+and LockWall used to report it as silent. Worse, the alert about a successful logon after failed
+attempts cannot work there: it reads event 4624, which Windows does not write. Since 2.9.6
+LockWall checks this too. With successful logons not audited, a quiet log is not an alarm; instead
+an amber banner and the *Audit successful logons* button on this page (or `lockwall.exe
+enable-success-audit`) turn it on. Failed-logon auditing stays as it is, and LockWall does not
+change this setting on its own: on a busy server event 4624 makes the log turn over faster.
 
 Check any server by hand: `lockwall.exe security-log-status` (as administrator), or
 `wevtutil gl Security` (look for `retention: false`) and the newest event in
@@ -509,7 +513,14 @@ through the same Telegram/Email channels and in its own log:
 - **a setting that weakens Defender** — cloud-delivered protection, automatic sample
   submission, PUA blocking or Tamper Protection switched off, a `Disable…` policy set,
   an exclusion added. Changes in the other direction go to the log only.
-- **a change reverted by Tamper Protection**, and **an emptied Defender event log**.
+- **a change reverted by Tamper Protection**, and **an emptied Defender event log**;
+- **LockWall's folder is not excluded in Defender** (3.4.1) — a reminder once a day until the folder is
+  on the list, and one message when it is. LockWall is not code-signed yet, and Defender can take an
+  update of it for malware and delete `lockwall.exe`: the folder stays, nothing blocks attackers any
+  more, and there is nobody left to send an alert. Add the folder in Windows Security → Virus & threat
+  protection → Manage settings → Add or remove exclusions → Add an exclusion → Folder. LockWall reads
+  the list from the registry (your own exclusions and those set by Group Policy) and stays quiet while
+  Defender is off.
 
 A setting that keeps flipping by itself (Defender can re-initialise Tamper Protection every
 few minutes) is reported twice; the third time LockWall says it is muting that setting and
@@ -538,6 +549,9 @@ defender:
   enabled: false
 ```
 
+To keep the watch and drop only the daily reminder about the exclusion, leave `enabled` on
+and set `exclusion_reminder: false`, then restart the service.
+
 Check any server by hand: `lockwall.exe defender-status` (as administrator) — the service
 state, real-time protection, and the detections of the last 24 hours.
 
@@ -554,24 +568,29 @@ the request carries the LockWall version in its `User-Agent` and nothing else, a
 GitHub sees your IP address as with any download. A banner on every page and the
 About page show what was found.
 
-**What installing does.** The signed installer is downloaded and verified, then LockWall waits
-for a quiet moment — two minutes without new blocks, at most half an hour — copies itself
-aside, and a one-off scheduled task runs the installer silently. The service restarts for
-about a minute; **blocked IPs stay blocked** throughout, because the rules live in Windows
-Firewall. Then LockWall checks that the new version is actually running — and, since 2.7.3,
-that it is **still** running two minutes later with its protection engine active: an antivirus
-can remove a fresh build seconds after it starts, and the updater of earlier versions had
-already reported success by then. If the service dies in those two minutes, or the engine does
-not come up, the previous files are put back and the service is restarted on the old version.
-The outcome goes to the log (`logs\update.log`), the About page and Telegram/Email.
+**What installing does.** The signed installer is downloaded and verified, then LockWall waits for a
+quiet moment — two minutes without new blocks, at most half an hour — copies itself aside, and a
+one-off scheduled task runs the installer silently. The service restarts for about a minute;
+**blocked IPs stay blocked** throughout, because the rules live in Windows Firewall. Then LockWall
+checks that the new version is actually running — and, since 2.7.3, that it is **still** running two
+minutes later with its protection engine active: an antivirus can remove a fresh build seconds after
+it starts, and the updater of earlier versions had already reported success by then. If the service
+dies in those two minutes, or the engine does not come up, the previous files are put back and the
+service is restarted on the old version. The outcome goes to the log (`logs\update.log`), the About
+page and Telegram/Email.
 
-**If an installation fails** (the installer reports an error or hangs for 15 minutes, or the
-new version does not stay up), LockWall puts the service back on the old version and, since
-2.8.5, does not try the same version again by itself until Windows restarts or 24 hours pass.
-Before that the updater tried again every ten minutes, and while Windows Installer hung, an
-attempt could leave the service stopped for 15 minutes. The alert and the About page say when
-the next automatic attempt comes; **Install now** on the About page, or `lockwall.exe update`,
-tries at once.
+**If an installation fails** (the installer reports an error or hangs for 15 minutes, or the new
+version does not stay up), LockWall puts the service back on the old version and, since 2.8.5, does
+not try the same version again by itself until Windows restarts or 24 hours pass. Before that the
+updater tried again every ten minutes, and while Windows Installer hung, an attempt could leave the
+service stopped for 15 minutes. The alert and the About page say when the next automatic attempt
+comes; **Install now** on the About page, or `lockwall.exe update`, tries at once.
+
+**If an installation never starts** — the installer cannot be downloaded, the update task cannot be
+created or does not run — the server stays protected by the old version, and since 3.4.1 it says so:
+three hours after a new version is found and still not installed, an alert names the reason, once a
+day until the update is in place. Before, that was only a line in the log, and from outside such a
+server looked like one without LockWall.
 
 **Why you can trust what arrives.** Every release manifest is signed with a key
 whose public half is built into LockWall. The signature is verified before the
@@ -815,6 +834,18 @@ detection:
     block_duration_minutes: 0   # 0 = permanent
 ```
 
+#### `unfamiliar_addresses` (3.4.0, inside `detection`)
+
+```yaml
+detection:
+  unfamiliar_addresses:
+    enabled: true
+    max_attempts: 5             # failed logons (RDP, other network logons, SSH) from one outside address...
+    time_window_hours: 24       # ...within this many hours
+    known_days: 30              # an address with a successful logon in this many days is known
+    block_duration_minutes: 0   # 0 = permanent
+```
+
 #### `subnet_blocking` (2.9.0, inside `detection`)
 
 ```yaml
@@ -1051,7 +1082,7 @@ Every message starts with an icon that tells its type, so a busy chat can be sea
 
 | Icon | Messages |
 |---|---|
-| ⛔ | An attacker was blocked: RDP, OWA, SQL Server, SSH or AD FS. Inside, 🎯 marks a password spray, 🐢 a slow brute force, 🔍 accounts that do not exist, 🔄 a repeat offender, 🌐 a whole subnet |
+| ⛔ | An attacker was blocked: RDP, OWA, SQL Server, SSH or AD FS. Inside, 🎯 marks a password spray, 🐢 a slow brute force, 🔍 accounts that do not exist, 👤 an unfamiliar address, 🔄 a repeat offender, 🌐 a whole subnet |
 | 🔓 | A successful logon from an address that had just failed several times: the password may have been guessed |
 | 🧱 | Windows Firewall: switched off, back on, inbound connections allowed by default |
 | 🦠 | Microsoft Defender: a detection, protection switched off or weakened |
@@ -1304,11 +1335,37 @@ In Settings (Detection) the card **Accounts That Do Not Exist** has the switch f
 number of failures (0 leaves only the different names), the window and the block time;
 `unique_usernames` is in `config.yaml` only. The alert says *ACCOUNTS THAT DO NOT EXIST* with 🔍.
 
+### Unfamiliar addresses (3.4.0)
+
+A bot that guesses the password of a real account slowly stays below every other rule: one attempt every half
+an hour is slower than a usual Windows account lockout and slower than the limits of LockWall, and the slow
+brute force rule stops it only on the 20th attempt. One thing tells such a bot from your own people: nobody
+has ever logged on from its address. So:
+
+- An outside address nobody has logged on from in **30 days** is blocked for good after
+  **5 failed logons within 24 hours**, whatever the account.
+- An address with a successful logon in those 30 days is known and keeps the regular limits.
+- LockWall learns the known addresses from the Security log when it starts (30 days back, or as
+  far as the log goes), then from every successful logon. Until it has read the log, and while
+  Windows does not record successful logons, the rule waits. The database keeps only the address
+  and the time of its last logon; nothing leaves the server.
+- RDP, other network logons and SSH count. SQL Server does not (it does not record successful
+  logons by default), nor do AD FS and OWA, and the rule is off on a server with Exchange: people
+  come there with phones, from addresses that change.
+- Addresses of your own networks and whitelisted addresses are never affected.
+- A user on mobile internet may get a new address every day, and to LockWall it is unfamiliar: five
+  wrong passwords in a day from it block it. Unblock it on the Blocked IPs page: its count then
+  starts anew. Whitelist an address that must never be blocked.
+
+In Settings (Detection) the card **Unfamiliar Addresses** has the switch, the number of failures,
+the window, the days that make an address known and the block time. The Blocked IPs page marks such
+a block **UNFAMILIAR**, the alert says *UNFAMILIAR ADDRESS* with 👤.
+
 ### Subnet blocking (2.9.0)
 
-Botnets often rent a whole /24 and try a few passwords from each of its addresses, each one
-staying below the limit or getting blocked on its own. When **3 different addresses of one /24
-are blocked**, LockWall blocks the whole /24, for good since 3.3.3:
+Botnets often rent a whole /24 and try a few passwords from each of its addresses, each one staying
+below the limit or getting blocked on its own. When **3 different addresses of one /24 are
+blocked**, LockWall blocks the whole /24, for good since 3.3.3:
 
 ```yaml
 detection:

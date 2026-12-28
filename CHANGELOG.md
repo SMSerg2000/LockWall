@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [3.4.2] — 2026-12-28
+
+Full notes: [release v3.4.2](https://github.com/SMSerg2000/LockWall/releases/tag/v3.4.2). 3.4.0 and 3.4.1 were pre-releases for the
+beta channel; everything in them is here.
+
+### Added
+- **An unfamiliar address gets five tries a day.** An outside address nobody has logged on from in 30 days is blocked for
+  good after five failed logons within 24 hours, whatever the account (`detection.unfamiliar_addresses`, on by default,
+  with a card in Settings). LockWall learns the known addresses from the Security log when it starts and then from every
+  logon. RDP, other network logons and SSH count; the rule is off on a server with Exchange.
+- **A reminder to exclude LockWall's folder in Microsoft Defender**, once a day until the folder is on the list. Defender
+  can take a new version for malware and delete `lockwall.exe`. `defender.exclusion_reminder: false` turns it off.
+- **An alert about an update that is not installing**: when a new version has been available for three hours and the server
+  could not install it, once a day, with the reason.
+- **The whitelist sorts by address** with a click on *IP / CIDR* in Settings, and Save keeps the order.
+- `lockwall.exe` has the LockWall icon.
+- Wording corrections in alerts and in the web interface.
+
+### Fixed
+- The settings of accounts that do not exist (since 3.3.0) and the limits of AD FS were used only after Save and forgotten
+  when the service restarted, so a rule turned off came back with its defaults.
+- A Security log that already has the largest size LockWall suggests no longer shows a banner telling to raise it.
+- Adding LockWall's own folder to the exclusions is no longer reported as weakened settings of Microsoft Defender.
+
 ## [3.3.4] — 2026-12-24
 
 Full notes: [release v3.3.4](https://github.com/SMSerg2000/LockWall/releases/tag/v3.3.4).
@@ -545,7 +569,7 @@ tested on the beta channel. Full notes: [release v2.7.2](https://github.com/SMSe
   7 September 2026.
 
 ### Changed
-- **The log is in English.** All 165 messages that were still in Russian are translated, and the
+- **The log is in English.** All 165 messages that were not in English yet are translated, and the
   `config.yaml` created at install is in English too, with an `update` section (off).
 - **The installer's error screen says what to do:** restart Windows, run setup again, and check
   that the LockWall service is running.
