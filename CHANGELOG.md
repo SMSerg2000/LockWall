@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [3.4.3] — 2027-01-01
+
+Full notes: [release v3.4.3](https://github.com/SMSerg2000/LockWall/releases/tag/v3.4.3). How LockWall detects and blocks attacks
+has not changed.
+
+### Added
+- **An all-clear for the protection engine.** After the alert that the engine is not starting, LockWall now says when it is
+  running again and how long the server had been without protection.
+
+### Fixed
+- **The message about an update is not lost when Telegram is busy.** Telegram accepts about twenty messages a minute in one
+  group and tells the rest to wait. The updater keeps its message on disk, waits as long as it was told and tries again for up
+  to 15 minutes; the service sends what is left. This starts to work with the release after 3.4.3, because 3.4.3 itself is
+  installed by the updater you already have.
+- **The alert that the protection engine is not starting** is sent again after every failed start until it gets through.
+- **One update signature that does not verify is not an alert yet.** The description of an update and its signature are two
+  files, and while a release is being published a server can get them from two different versions. LockWall checks again ten
+  minutes later and sends the alert only if the signature fails again. Nothing is installed without a valid signature, now as
+  before.
+
+### Documentation
+- *Privacy and Data Processing* in the user guide lists everything LockWall stores and everything it contacts.
+
+---
+
 ## [3.4.2] — 2026-12-28
 
 Full notes: [release v3.4.2](https://github.com/SMSerg2000/LockWall/releases/tag/v3.4.2). 3.4.0 and 3.4.1 were pre-releases for the

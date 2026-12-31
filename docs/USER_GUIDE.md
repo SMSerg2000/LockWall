@@ -1154,6 +1154,16 @@ right away. Since 3.2.0 the file is written to disk before it replaces the old o
 cannot be read, for example after an unclean shutdown, LockWall sets it aside as
 `notify_outbox.json.unreadable-<date>`, says so once in the log and starts an empty queue.
 
+Telegram accepts only about twenty messages a minute in one group, so when many servers update at the
+same time it tells some of them to wait. Since 3.4.3 the updater keeps its message in
+`data\notify_outbox_update.json`, waits as long as it was told and tries again for up to 15 minutes.
+Whatever is still there after that is sent by the service.
+
+The alert that the protection engine is not starting waits in `data\notify_outbox_engine.json`. The
+service sends it again after every failed start of the engine and drops it once the engine is running.
+If the alert did go out, **LockWall protection engine is running again** follows and says how long the
+server had been without it.
+
 ### Email
 
 **Settings** → **Notifications** → **Email**:
