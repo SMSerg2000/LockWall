@@ -2075,23 +2075,37 @@ operational security data **locally on the protected server**, including:
 
 - attacker IP addresses;
 - attempted usernames from Windows authentication events;
-- timestamps and event source (RDP / OWA / SQL);
+- timestamps and event source (RDP / OWA / SQL / SSH / AD FS);
+- outside addresses from which somebody signed in successfully, with the time of the last sign-in
+  (since 3.4.0). They let LockWall tell a familiar address from an unfamiliar one and are removed
+  a year after the last sign-in;
 - block / unblock history and audit-log records;
-- application logs and configuration values.
+- the accounts of the LockWall web interface, with a hash of each password;
+- application logs and configuration values. The Telegram bot token, the mail password and the
+  ipinfo.io token are encrypted in `config.yaml`.
 
-**LockWall does not store passwords.** The Windows Event Log does not expose attempted
-passwords, and LockWall does not record them.
+Records of failed logons are removed after 30 days.
+
+**LockWall does not store the passwords people type at a logon.** The Windows Event Log does not
+expose attempted passwords, and LockWall does not record them.
 
 **External communication happens only when you enable a feature that needs it:**
 
-- an **online GeoIP provider** (ip-api.com or ipinfo.io) — the attacker IP is sent to that provider;
-- **Telegram** or **Email** notifications. While either is on, LockWall also asks `api.ipify.org`
+- an **online GeoIP provider** (ip-api.com over HTTP or ipinfo.io over HTTPS) — the attacker IP is
+  sent to that provider;
+- **Telegram** or **Email** notifications. A message names the attacker's address, the account that
+  was tried and this server. While either is on, LockWall also asks `api.ipify.org`
   over HTTPS (fallback `checkip.amazonaws.com`) once an hour for the server's own public address,
   to name the server in notifications. The request carries no data; the service sees the server's
   address and LockWall's user agent. `off` in **Settings → General → Public IP** stops it. Version
   2.8.4 made this request even with notifications off; 2.8.5 fixed that;
 - **update checks** — the signed release manifest from GitHub, nothing about your server;
 - any future webhooks / integrations.
+
+**The web interface is the one exception.** Its pages load their styles, icons and chart library
+(Bootstrap, Bootstrap Icons, Chart.js) from `cdn.jsdelivr.net`, so that service sees the address of the
+computer on which you open them in a browser. The LockWall service itself does not contact it. Without
+Internet access the pages open unstyled and without charts; the protection does not depend on them.
 
 If attacker IPs must never leave the server, use GeoIP mode **`Off`** or **`Local` (MaxMind)**.
 You are responsible for ensuring your use of LockWall complies with the privacy, data-protection,
